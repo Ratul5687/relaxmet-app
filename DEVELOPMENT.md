@@ -1,6 +1,15 @@
 # মনের বন্ধু — Development Status
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
+
+## Content, SEO and CI (2026-12-21)
+
+- Added four original Bengali articles (morning routine, fear of judgement, note-making, five-minute breathing) with English bodies, and two original PDF resources (morning checklist, weekly review) plus four categories. Live seed now carries 10 articles, 6 resources and 9 categories; the new PDFs return `200 application/pdf`.
+- Article pages render from the seed and set a per-article canonical URL and `og:url`; `sitemap.xml` now lists the 10 article URLs beside the 11 static pages (21 total), all in clean-URL form. `robots.txt` keeps `/assets/seed/` out of crawlers.
+- `.github/workflows/deploy-hosting.yml` rebuilds the static pages, the demo PDFs and the Flutter admin bundle, then deploys `hosting:website,hosting:admin`. It needs the repository secrets listed at the top of that file; nothing is stored in the repo.
+- Local checkpoint commits exist (`6f378fa`, `320c72d`) on `main`; the repository has **no remote yet**, so nothing was pushed and the workflow has not run.
+- `.gitignore` now excludes `backups/**/*.zip`, `.screenshots/` and `*.apk` so the 121 MB of local archives stay off git history.
+
 
 ## Workspace layout
 
