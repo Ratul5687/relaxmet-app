@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(role) {
+      return signedIn() && role in request.auth.token.get('roles', []);
+    }
+
+    function isSuperAdmin() {
+      return hasRole('superAdmin');
+    }
+
+    function isSupportAdmin() {
+      return hasRole('supportAdmin');
+    }
+
+    function canManageContent() {
+      return hasRole('superAdmin') || hasRole('contentAdmin');
+    }
+
+    function canVerifyProfessionals() {
+      return hasRole('superAdmin') || hasRole('professionalVerifier');
+    }
+
+    function canManagePharmacy() {
+      return hasRole('superAdmin') || hasRole('pharmacyAdmin');
+    }
+
+    function isOwner(ownerId) {
+      return signedIn() && request.auth.uid == ownerId;
+    }
+
+    function createsOwnedDocument() {
+      return signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    function keepsOwnership() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    function isPublicProfessional(data) {
+      return data.verificationStatus == 'verified'
+        && data.verified == true
+        && data.isPublic == true
+        && data.verifiedBy is string
+        && data.verifiedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin() || isSupportAdmin();
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny([
+          'roles', 'isAdmin', 'subscription', 'subscriptionStatus'
+        ]);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'roles', 'isAdmin', 'subscription', 'subscriptionStatus'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /subscriptions/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin() || isSupportAdmin();
+      allow write: if false;
+    }
+
+    match /moodEntries/{entryId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /wellnessProgress/{progressId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /favorites/{favoriteId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /appointments/{appointmentId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /aiConversations/{conversationId} {
+      // No admin role, including supportAdmin, can read private conversations directly.
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+
+      match /messages/{messageId} {
+        function isConversationOwner() {
+          return signedIn()
+            && get(/databases/$(database)/documents/aiConversations/$(conversationId))
+              .data.userId == request.auth.uid;
+        }
+
+        allow read, delete: if isConversationOwner();
+        allow create: if isConversationOwner()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.role == 'user'
+          && request.resource.data.content is string
+          && request.resource.data.content.size() > 0
+          && request.resource.data.content.size() <= 4000;
+        allow update: if false;
+      }
+    }
+
+    match /professionals/{professionalId} {
+      allow read: if isPublicProfessional(resource.data)
+        || isOwner(resource.data.userId)
+        || canVerifyProfessionals();
+      allow create: if isOwner(request.resource.data.userId)
+        && request.resource.data.userId == professionalId
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.verified == false
+        && request.resource.data.isPublic == false
+        && !request.resource.data.keys().hasAny(['verifiedBy', 'verifiedAt']);
+      allow update: if isOwner(resource.data.userId)
+        && request.resource.data.diff(resource.data).unchangedKeys().hasAll([
+          'userId', 'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /medicines/{medicineId} {
+      allow read: if resource.data.active == true || canManagePharmacy();
+      allow write: if false;
+    }
+
+    match /pharmacyPartners/{partnerId} {
+      allow read: if (resource.data.active == true
+          && resource.data.licensed == true
+          && resource.data.verified == true)
+        || canManagePharmacy();
+      allow write: if false;
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read: if isOwner(resource.data.userId) || canManagePharmacy();
+      allow write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if isOwner(resource.data.userId) || canManagePharmacy();
+      // Orders and their prices/statuses are created and changed only by trusted functions.
+      allow write: if false;
+    }
+
+    match /appSettings/{settingId} {
+      allow read: if canManageContent();
+      allow write: if false;
+    }
+
+    match /notificationSends/{sendId} {
+      allow read: if canManageContent();
+      allow write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

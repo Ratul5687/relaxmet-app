@@ -1,0 +1,856 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function adminDocumentExists() {
+      return exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
+    }
+
+    function hasDocumentRole(role) {
+      return adminDocumentExists()
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.active == true
+        && role in get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.roles;
+    }
+
+    // A role document takes precedence over legacy custom claims so disabling
+    // the document revokes access immediately, including for existing sessions.
+    function hasRole(role) {
+      return signedIn() && (
+        hasDocumentRole(role)
+        || (!adminDocumentExists() && role in request.auth.token.get('roles', []))
+      );
+    }
+
+    function isSuperAdmin() {
+      return hasRole('superAdmin');
+    }
+
+    function isSupportAdmin() {
+      return hasRole('supportAdmin');
+    }
+
+    function canManageContent() {
+      return hasRole('superAdmin') || hasRole('contentAdmin');
+    }
+
+    function canVerifyProfessionals() {
+      return hasRole('superAdmin') || hasRole('professionalVerifier');
+    }
+
+    function canManagePharmacy() {
+      return hasRole('superAdmin') || hasRole('pharmacyAdmin');
+    }
+
+    function canManageAppointments() {
+      return hasRole('superAdmin') || hasRole('supportAdmin');
+    }
+
+    function isAnyAdmin() {
+      return hasRole('superAdmin')
+        || hasRole('contentAdmin')
+        || hasRole('professionalVerifier')
+        || hasRole('pharmacyAdmin')
+        || hasRole('supportAdmin');
+    }
+
+    function isOwner(ownerId) {
+      return signedIn() && request.auth.uid == ownerId;
+    }
+
+    function createsOwnedDocument() {
+      return signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    function keepsOwnership() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    function requiredString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function optionalString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
+    function validUrl(value) {
+      return value == null || value == ''
+        || (value is string && value.size() <= 2048 && value.matches('^https://.*'));
+    }
+
+    function validOrder(value) {
+      return value is int && value >= 0 && value <= 100000;
+    }
+
+    function isPublicProfessional(data) {
+      // Public list queries must constrain these three fields. The client also
+      // rejects malformed verifiedBy/verifiedAt values before rendering.
+      return data.verificationStatus == 'verified'
+        && data.verified == true
+        && data.isPublic == true;
+    }
+
+    function validAudit(targetType, targetId, expectedAction) {
+      let auditId = request.resource.data.get('auditId', '');
+      let auditPath = /databases/$(database)/documents/auditLogs/$(auditId);
+      return auditId is string
+        && auditId.size() >= 8
+        && auditId.size() <= 128
+        && existsAfter(auditPath)
+        && getAfter(auditPath).data.actorUid == request.auth.uid
+        && getAfter(auditPath).data.action == expectedAction
+        && getAfter(auditPath).data.targetType == targetType
+        && getAfter(auditPath).data.targetId == targetId
+        && getAfter(auditPath).data.createdAt == request.time;
+    }
+
+    function validWrite(targetType, targetId) {
+      return request.resource.data.keys().size() <= 60
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && validAudit(targetType, targetId, 'update');
+    }
+
+    function validCreate(targetType, targetId) {
+      return request.resource.data.keys().size() <= 60
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && validAudit(targetType, targetId, 'create');
+    }
+
+    function validUpdate(targetType, targetId) {
+      return request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && validWrite(targetType, targetId);
+    }
+
+    function validProfessionalKeys(data) {
+      return data.keys().hasOnly([
+        'userId', 'nameBn', 'nameEn', 'specialtyBn', 'specialtyEn',
+        'qualificationsBn', 'qualificationsEn', 'bioBn', 'bioEn',
+        'photoUrl', 'videoUrl', 'consultationFeeCents', 'currency',
+        'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt',
+        'reviewedAt', 'auditId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+      ]);
+    }
+
+    function validProfessional() {
+      let data = request.resource.data;
+      return validProfessionalKeys(data)
+        && requiredString(data.nameBn, 200)
+        && optionalString(data.get('nameEn', ''), 200)
+        && requiredString(data.specialtyBn, 200)
+        && optionalString(data.get('specialtyEn', ''), 200)
+        && optionalString(data.get('qualificationsBn', ''), 2000)
+        && optionalString(data.get('qualificationsEn', ''), 2000)
+        && optionalString(data.get('bioBn', ''), 5000)
+        && optionalString(data.get('bioEn', ''), 5000)
+        && validUrl(data.get('photoUrl', null))
+        && validUrl(data.get('videoUrl', null))
+        && data.consultationFeeCents is int
+        && data.consultationFeeCents >= 0
+        && data.consultationFeeCents <= 100000000
+        && requiredString(data.currency, 3)
+        && data.verificationStatus in ['pending', 'verified', 'rejected']
+        && data.verified is bool
+        && data.isPublic is bool
+        && ((data.verificationStatus == 'verified' && data.verified == true)
+          || (data.verificationStatus in ['pending', 'rejected']
+            && data.verified == false
+            && data.isPublic == false))
+        && (!data.isPublic || data.verified == true)
+        && (!data.verified
+          || (data.verifiedBy is string
+            && data.verifiedBy.size() > 0
+            && data.verifiedAt is timestamp));
+    }
+
+    function validAdminUser() {
+      return request.resource.data.roles is list
+        && request.resource.data.roles.size() <= 5
+        && request.resource.data.active is bool
+        && (request.resource.data.roles.size() > 0
+          || request.resource.data.active == false)
+        && request.resource.data.roles.toSet().hasOnly([
+          'superAdmin', 'contentAdmin', 'professionalVerifier',
+          'pharmacyAdmin', 'supportAdmin'
+        ])
+        && optionalString(request.resource.data.get('email', ''), 320)
+        && optionalString(request.resource.data.get('displayName', ''), 200);
+    }
+
+    function validAudio() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 200)
+        && optionalString(data.get('titleEn', ''), 200)
+        && optionalString(data.get('descriptionBn', ''), 3000)
+        && optionalString(data.get('descriptionEn', ''), 3000)
+        && data.category in ['motivation', 'sleep', 'relaxation', 'focus', 'overthinking']
+        && data.durationSeconds is int
+        && data.durationSeconds > 0
+        && data.durationSeconds <= 86400
+        && validUrl(data.audioUrl)
+        && requiredString(data.audioUrl, 2048)
+        && data.premium == false
+        && data.published is bool
+        && validOrder(data.order);
+    }
+
+    function validPremiumPlan() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 200)
+        && optionalString(data.get('titleEn', ''), 200)
+        && optionalString(data.get('descriptionBn', ''), 3000)
+        && optionalString(data.get('descriptionEn', ''), 3000)
+        && data.priceCents is int
+        && data.priceCents >= 0
+        && data.priceCents <= 100000000
+        && requiredString(data.currency, 3)
+        && data.interval in ['monthly', 'yearly']
+        && data.featuresBn is list
+        && data.featuresBn.size() <= 30
+        && data.featuresEn is list
+        && data.featuresEn.size() <= 30
+        && data.active is bool
+        && validOrder(data.order);
+    }
+
+    function validWellnessActivity() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 200)
+        && optionalString(data.get('titleEn', ''), 200)
+        && optionalString(data.get('descriptionBn', ''), 3000)
+        && optionalString(data.get('descriptionEn', ''), 3000)
+        && data.kind in ['breathing', 'grounding']
+        && data.cycles is int
+        && data.cycles > 0
+        && data.cycles <= 100
+        && data.phases is list
+        && data.phases.size() > 0
+        && data.phases.size() <= 50
+        && data.published is bool
+        && validOrder(data.order);
+    }
+
+    function validBanner() {
+      let data = request.resource.data;
+      let startAt = data.get('startAt', null);
+      let endAt = data.get('endAt', null);
+      return requiredString(data.titleBn, 200)
+        && optionalString(data.get('titleEn', ''), 200)
+        && optionalString(data.get('bodyBn', ''), 2000)
+        && optionalString(data.get('bodyEn', ''), 2000)
+        && validUrl(data.get('imageUrl', null))
+        && optionalString(data.get('actionRoute', ''), 200)
+        && data.published is bool
+        && validOrder(data.order)
+        && (startAt == null || startAt is timestamp)
+        && (endAt == null || endAt is timestamp)
+        && (!(startAt is timestamp && endAt is timestamp) || endAt > startAt);
+    }
+
+    function validFaq() {
+      let data = request.resource.data;
+      return requiredString(data.questionBn, 1000)
+        && optionalString(data.get('questionEn', ''), 1000)
+        && requiredString(data.answerBn, 5000)
+        && optionalString(data.get('answerEn', ''), 5000)
+        && data.published is bool
+        && validOrder(data.order);
+    }
+
+    function validAvailabilitySlot() {
+      let data = request.resource.data;
+      return requiredString(data.doctorId, 128)
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt > data.startAt
+        && data.active is bool
+        && optionalString(data.get('bookedAppointmentId', ''), 128);
+    }
+
+    function validAppSetting() {
+      return request.resource.data.isPublic is bool
+        && request.resource.data.keys().size() <= 40;
+    }
+
+    function validNotification() {
+      let data = request.resource.data;
+      return requiredString(data.topic, 128)
+        && requiredString(data.titleBn, 120)
+        && optionalString(data.get('titleEn', ''), 120)
+        && requiredString(data.bodyBn, 1000)
+        && optionalString(data.get('bodyEn', ''), 1000)
+        && data.deliveryStatus in ['recordedOnly', 'pending'];
+    }
+
+    function validMedicine() {
+      let data = request.resource.data;
+      return requiredString(data.pharmacyPartnerId, 128)
+        && requiredString(data.nameBn, 200)
+        && optionalString(data.get('nameEn', ''), 200)
+        && data.priceCents is int
+        && data.priceCents >= 0
+        && data.priceCents <= 100000000
+        && requiredString(data.currency, 3)
+        && data.prescriptionRequired is bool
+        && data.active is bool;
+    }
+
+    function validPharmacyPartner() {
+      let data = request.resource.data;
+      return requiredString(data.nameBn, 200)
+        && requiredString(data.licenseNumber, 120)
+        && data.licensed is bool
+        && data.verified is bool
+        && data.active is bool
+        && (!data.verified || data.licensed)
+        && (!data.active || (data.licensed && data.verified));
+    }
+
+    function validArticle() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 300)
+        && optionalString(data.get('titleEn', ''), 300)
+        && requiredString(data.excerptBn, 1000)
+        && optionalString(data.get('excerptEn', ''), 1000)
+        && requiredString(data.bodyBn, 60000)
+        && optionalString(data.get('bodyEn', ''), 60000)
+        && data.section in ['inspiration', 'knowledge', 'stories']
+        && optionalString(data.get('category', ''), 120)
+        && requiredString(data.authorName, 160)
+        && validUrl(data.get('coverImageUrl', null))
+        && data.get('tags', []) is list
+        && data.get('tags', []).size() <= 15
+        && data.readingMinutes is int
+        && data.readingMinutes >= 1
+        && data.readingMinutes <= 600
+        && data.published is bool
+        && data.featured is bool
+        && data.get('views', 0) is int
+        && data.get('views', 0) >= 0
+        && (data.get('publishedAt', null) == null || data.publishedAt is timestamp);
+    }
+
+    function validResource() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 300)
+        && optionalString(data.get('titleEn', ''), 300)
+        && requiredString(data.descriptionBn, 4000)
+        && optionalString(data.get('descriptionEn', ''), 4000)
+        && requiredString(data.category, 120)
+        && data.fileType in ['pdf', 'epub', 'docx', 'pptx', 'xlsx', 'zip', 'mp3', 'mp4', 'other']
+        && requiredString(data.fileUrl, 2048)
+        && validUrl(data.fileUrl)
+        && optionalString(data.get('fileName', ''), 260)
+        && data.get('fileSizeBytes', 0) is int
+        && data.get('fileSizeBytes', 0) >= 0
+        && data.get('fileSizeBytes', 0) <= 26843545600
+        && validUrl(data.get('coverImageUrl', null))
+        && data.get('language', 'bn') in ['bn', 'en', 'both']
+        && optionalString(data.get('authorSource', ''), 300)
+        && data.get('downloads', 0) is int
+        && data.get('downloads', 0) >= 0
+        && data.published is bool
+        && data.featured is bool
+        && data.premium == false;
+    }
+
+    function validCategory() {
+      let data = request.resource.data;
+      return requiredString(data.nameBn, 160)
+        && requiredString(data.nameEn, 160)
+        && requiredString(data.slug, 120)
+        && data.slug.matches('^[a-z0-9-]+$')
+        && data.kind in ['article', 'resource', 'media']
+        && validOrder(data.get('order', 0))
+        && data.published is bool;
+    }
+
+    function validVideo() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 300)
+        && optionalString(data.get('titleEn', ''), 300)
+        && optionalString(data.get('descriptionBn', ''), 4000)
+        && optionalString(data.get('descriptionEn', ''), 4000)
+        && requiredString(data.videoUrl, 2048)
+        && validUrl(data.videoUrl)
+        && validUrl(data.get('thumbnailUrl', null))
+        && data.durationSeconds is int
+        && data.durationSeconds > 0
+        && data.durationSeconds <= 86400
+        && optionalString(data.get('category', ''), 120)
+        && data.published is bool
+        && data.featured is bool
+        && validOrder(data.get('order', 0));
+    }
+
+    function validContactMessage() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && requiredString(data.name, 120)
+        && requiredString(data.email, 160)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && requiredString(data.subject, 160)
+        && requiredString(data.message, 4000)
+        && data.status == 'new'
+        && data.createdAt == request.time;
+    }
+
+    function validNewsletterSubscription() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['email', 'language', 'createdAt'])
+        && requiredString(data.email, 160)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.get('language', 'bn') in ['bn', 'en']
+        && data.createdAt == request.time;
+    }
+
+    function validAppRelease() {
+      let data = request.resource.data;
+      return requiredString(data.versionName, 40)
+        && data.get('versionCode', 0) is int
+        && data.get('versionCode', 0) >= 0
+        && validUrl(data.get('apkUrl', null))
+        && data.get('fileSizeBytes', 0) is int
+        && data.get('fileSizeBytes', 0) >= 0
+        && (data.get('releaseDate', null) == null || data.releaseDate is timestamp)
+        && optionalString(data.get('notesBn', ''), 4000)
+        && optionalString(data.get('notesEn', ''), 4000)
+        && data.published is bool
+        && data.isLatest is bool;
+    }
+
+    function validSiteSetting() {
+      let data = request.resource.data;
+      return data.isPublic is bool
+        && optionalString(data.get('titleBn', ''), 200)
+        && optionalString(data.get('titleEn', ''), 200)
+        && optionalString(data.get('announcementBn', ''), 1000)
+        && optionalString(data.get('announcementEn', ''), 1000)
+        && validUrl(data.get('logoUrl', null))
+        && optionalString(data.get('contactEmail', ''), 160)
+        && validUrl(data.get('facebookUrl', null))
+        && validUrl(data.get('youtubeUrl', null))
+        && validUrl(data.get('telegramUrl', null))
+        && (data.get('launchAt', null) == null || data.launchAt is timestamp);
+    }
+
+    match /appReleases/{releaseId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validAppRelease()
+        && validCreate('appReleases', releaseId);
+      allow update: if canManageContent() && validAppRelease()
+        && validUpdate('appReleases', releaseId);
+      // Only content administrators can permanently remove a release.
+      allow delete: if canManageContent();
+    }
+
+    match /siteSettings/{settingId} {
+      allow read: if resource.data.isPublic == true || canManageContent();
+      allow create: if canManageContent() && validSiteSetting()
+        && validCreate('siteSettings', settingId);
+      allow update: if canManageContent() && validSiteSetting()
+        && validUpdate('siteSettings', settingId);
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin() || isSupportAdmin();
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny([
+          'roles', 'isAdmin', 'subscription', 'subscriptionStatus',
+          'accountStatus', 'adminNote'
+        ]);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'roles', 'isAdmin', 'subscription', 'subscriptionStatus',
+          'accountStatus', 'adminNote'
+        ]);
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'accountStatus', 'adminNote', 'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.accountStatus in ['active', 'suspended']
+        && validWrite('users', userId);
+      allow delete: if isOwner(userId);
+    }
+
+    match /adminUsers/{userId} {
+      allow get: if isOwner(userId) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && validAdminUser()
+        && validWrite('adminUsers', userId);
+      // Super admins manage the directory; an account owner may only clear
+      // their own forced-temporary-password flag. Roles stay immutable.
+      allow update: if (isSuperAdmin()
+        && validAdminUser()
+        && validWrite('adminUsers', userId))
+        || (isOwner(userId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['mustChangePassword'])
+          && request.resource.data.mustChangePassword == false);
+      allow delete: if false;
+    }
+
+    match /subscriptions/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin() || isSupportAdmin();
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adminNote', 'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.status in ['free', 'active', 'pastDue', 'cancelled', 'expired']
+        && validWrite('subscriptions', userId);
+      allow create, delete: if false;
+    }
+
+    match /moodEntries/{entryId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /wellnessProgress/{progressId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /favorites/{favoriteId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+    }
+
+    match /appointments/{appointmentId} {
+      function ownerEditableFields() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'status', 'doctorId', 'professionalId', 'scheduledAt', 'paymentStatus',
+          'paymentTxId', 'price', 'fee', 'verifiedBy', 'verifiedAt'
+        ]);
+      }
+
+      allow read: if isOwner(resource.data.userId) || canManageAppointments();
+      allow create: if createsOwnedDocument()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'doctorId', 'slotId', 'scheduledAt', 'status',
+          'patientName', 'patientContact', 'patientNote', 'createdAt'
+        ])
+        && request.resource.data.status == 'pending'
+        && requiredString(request.resource.data.doctorId, 128)
+        && request.resource.data.scheduledAt is timestamp;
+      allow update: if isOwner(resource.data.userId)
+        && keepsOwnership()
+        && ownerEditableFields();
+      allow update: if canManageAppointments()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'scheduledAt', 'meetingUrl', 'adminNote', 'paymentStatus',
+          'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.status in [
+          'pending', 'confirmed', 'completed', 'cancelled', 'rejected', 'rescheduled'
+        ]
+        && request.resource.data.scheduledAt is timestamp
+        && validUrl(request.resource.data.get('meetingUrl', null))
+        && validWrite('appointments', appointmentId);
+      allow delete: if isOwner(resource.data.userId);
+    }
+
+    match /availabilitySlots/{slotId} {
+      allow read: if resource.data.active == true
+        || hasRole('superAdmin') || hasRole('contentAdmin') || isSupportAdmin();
+      allow create: if (canManageContent() || isSupportAdmin())
+        && validAvailabilitySlot()
+        && validCreate('availabilitySlots', slotId);
+      allow update: if (canManageContent() || isSupportAdmin())
+        && validAvailabilitySlot()
+        && validUpdate('availabilitySlots', slotId);
+      allow delete: if false;
+    }
+
+    match /aiConversations/{conversationId} {
+      // Private conversations remain invisible to every administrator role.
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if createsOwnedDocument();
+      allow update: if isOwner(resource.data.userId) && keepsOwnership();
+
+      match /messages/{messageId} {
+        function isConversationOwner() {
+          return signedIn()
+            && get(/databases/$(database)/documents/aiConversations/$(conversationId))
+              .data.userId == request.auth.uid;
+        }
+
+        allow read, delete: if isConversationOwner();
+        allow create: if isConversationOwner()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.role == 'user'
+          && requiredString(request.resource.data.content, 4000);
+        allow update: if false;
+      }
+    }
+
+    match /professionals/{professionalId} {
+      allow get: if (isPublicProfessional(resource.data)
+          && resource.data.verifiedBy is string
+          && resource.data.verifiedAt is timestamp)
+        || isOwner(resource.data.userId)
+        || canVerifyProfessionals()
+        || canManageContent();
+      allow list: if isPublicProfessional(resource.data)
+        || canVerifyProfessionals()
+        || canManageContent();
+      allow create: if isOwner(request.resource.data.userId)
+        && validProfessionalKeys(request.resource.data)
+        && request.resource.data.userId == professionalId
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.verified == false
+        && request.resource.data.isPublic == false
+        && !request.resource.data.keys().hasAny(['verifiedBy', 'verifiedAt']);
+      allow create: if (canManageContent() || canVerifyProfessionals())
+        && validProfessional()
+        && (!request.resource.data.verified
+          || (request.resource.data.verifiedBy == request.auth.uid
+            && request.resource.data.verifiedAt == request.time))
+        && (canVerifyProfessionals()
+          || (request.resource.data.verificationStatus == 'pending'
+            && request.resource.data.verified == false
+            && request.resource.data.isPublic == false))
+        && validCreate('professionals', professionalId);
+      allow update: if isOwner(resource.data.userId)
+        && validProfessionalKeys(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'userId', 'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt'
+        ]);
+      allow update: if (canManageContent() || canVerifyProfessionals())
+        && validProfessional()
+        && (!request.resource.data.verified
+          || (request.resource.data.verifiedBy == request.auth.uid
+            && request.resource.data.verifiedAt == request.time)
+          || (resource.data.verified == true
+            && request.resource.data.verifiedBy == resource.data.verifiedBy
+            && request.resource.data.verifiedAt == resource.data.verifiedAt))
+        && (canVerifyProfessionals()
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'userId', 'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt'
+          ]))
+        && validUpdate('professionals', professionalId);
+      allow delete: if false;
+    }
+
+    match /audioContent/{contentId} {
+      allow read: if (resource.data.published == true
+          && resource.data.premium == false)
+        || canManageContent();
+      allow create: if canManageContent() && validAudio()
+        && validCreate('audioContent', contentId);
+      allow update: if canManageContent() && validAudio()
+        && validUpdate('audioContent', contentId);
+      allow delete: if false;
+    }
+
+    match /premiumPlans/{planId} {
+      allow read: if resource.data.active == true || canManageContent();
+      allow create: if canManageContent() && validPremiumPlan()
+        && validCreate('premiumPlans', planId);
+      allow update: if canManageContent() && validPremiumPlan()
+        && validUpdate('premiumPlans', planId);
+      allow delete: if false;
+    }
+
+    match /wellnessActivities/{activityId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validWellnessActivity()
+        && validCreate('wellnessActivities', activityId);
+      allow update: if canManageContent() && validWellnessActivity()
+        && validUpdate('wellnessActivities', activityId);
+      allow delete: if false;
+    }
+
+    match /banners/{bannerId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validBanner()
+        && validCreate('banners', bannerId);
+      allow update: if canManageContent() && validBanner()
+        && validUpdate('banners', bannerId);
+      allow delete: if false;
+    }
+
+    match /faqs/{faqId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validFaq()
+        && validCreate('faqs', faqId);
+      allow update: if canManageContent() && validFaq()
+        && validUpdate('faqs', faqId);
+      allow delete: if false;
+    }
+
+    match /appSettings/{settingId} {
+      allow read: if resource.data.isPublic == true || canManageContent();
+      allow create: if canManageContent() && validAppSetting()
+        && validCreate('appSettings', settingId);
+      allow update: if canManageContent() && validAppSetting()
+        && validUpdate('appSettings', settingId);
+      allow delete: if false;
+    }
+
+    match /notificationSends/{sendId} {
+      allow read: if canManageContent();
+      allow create: if canManageContent() && validNotification()
+        && validCreate('notificationSends', sendId);
+      allow update: if canManageContent() && validNotification()
+        && validUpdate('notificationSends', sendId);
+      allow delete: if false;
+    }
+
+    match /medicines/{medicineId} {
+      allow read: if resource.data.active == true || canManagePharmacy();
+      allow create: if canManagePharmacy() && validMedicine()
+        && validCreate('medicines', medicineId);
+      allow update: if canManagePharmacy() && validMedicine()
+        && validUpdate('medicines', medicineId);
+      allow delete: if false;
+    }
+
+    match /pharmacyPartners/{partnerId} {
+      allow read: if (resource.data.active == true
+          && resource.data.licensed == true
+          && resource.data.verified == true)
+        || canManagePharmacy();
+      allow create: if canManagePharmacy() && validPharmacyPartner()
+        && validCreate('pharmacyPartners', partnerId);
+      allow update: if canManagePharmacy() && validPharmacyPartner()
+        && validUpdate('pharmacyPartners', partnerId);
+      allow delete: if false;
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read: if isOwner(resource.data.userId) || canManagePharmacy();
+      allow write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if isOwner(resource.data.userId) || canManagePharmacy();
+      allow create: if false;
+      allow update: if canManagePharmacy()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'deliveryStatus', 'paymentStatus', 'fulfillmentNote',
+          'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && validWrite('orders', orderId);
+      allow delete: if false;
+    }
+
+    match /paymentRecords/{paymentId} {
+      allow read: if isOwner(resource.data.userId)
+        || isSuperAdmin() || isSupportAdmin();
+      allow create: if false;
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'verificationNote', 'transactionReference',
+          'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.status in ['pending', 'verified', 'rejected', 'refunded']
+        && (request.resource.data.status != 'verified'
+          || requiredString(request.resource.data.transactionReference, 160))
+        && validWrite('paymentRecords', paymentId);
+      allow delete: if false;
+    }
+
+    match /articles/{articleId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validArticle()
+        && validCreate('articles', articleId);
+      allow update: if canManageContent() && validArticle()
+        && validUpdate('articles', articleId);
+      allow delete: if false;
+    }
+
+    match /resources/{resourceId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validResource()
+        && validCreate('resources', resourceId);
+      allow update: if canManageContent() && validResource()
+        && validUpdate('resources', resourceId);
+      // Public download counter: exactly +1, no other field may change, and
+      // only published free resources can be counted.
+      allow update: if resource.data.published == true
+        && resource.data.premium == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+        && request.resource.data.downloads == resource.data.downloads + 1;
+      allow delete: if false;
+    }
+
+    match /categories/{categoryId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validCategory()
+        && validCreate('categories', categoryId);
+      allow update: if canManageContent() && validCategory()
+        && validUpdate('categories', categoryId);
+      allow delete: if false;
+    }
+
+    match /videoContent/{videoId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validVideo()
+        && validCreate('videoContent', videoId);
+      allow update: if canManageContent() && validVideo()
+        && validUpdate('videoContent', videoId);
+      allow delete: if false;
+    }
+
+    match /contactMessages/{messageId} {
+      allow read: if canManageContent() || isSupportAdmin();
+      allow create: if validContactMessage();
+      allow update, delete: if false;
+    }
+
+    match /newsletterSubscribers/{subscriberId} {
+      allow read: if canManageContent() || isSupportAdmin();
+      allow create: if validNewsletterSubscription();
+      allow update, delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      function bindsTargetMutation() {
+        let targetType = request.resource.data.targetType;
+        let targetId = request.resource.data.targetId;
+        let targetPath = /databases/$(database)/documents/$(targetType)/$(targetId);
+        return targetType in [
+            'users', 'adminUsers', 'subscriptions', 'appointments',
+            'availabilitySlots', 'professionals', 'audioContent', 'premiumPlans',
+            'wellnessActivities', 'banners', 'faqs', 'appSettings',
+            'notificationSends', 'medicines', 'pharmacyPartners', 'orders',
+            'paymentRecords', 'articles', 'resources', 'categories', 'videoContent',
+            'appReleases', 'siteSettings'
+          ]
+          && requiredString(targetId, 128)
+          && targetId.matches('^[^/]+$')
+          && existsAfter(targetPath)
+          && getAfter(targetPath).data.auditId == logId
+          && getAfter(targetPath).data.updatedAt == request.time
+          && getAfter(targetPath).data.updatedBy == request.auth.uid;
+      }
+
+      allow read: if isSuperAdmin();
+      allow create: if isAnyAdmin()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action in ['create', 'update']
+        && bindsTargetMutation()
+        && request.resource.data.details is map
+        && request.resource.data.details.keys().size() <= 30
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

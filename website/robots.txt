@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /assets/seed/
+
+Sitemap: https://monerbondhu-wellness-web.web.app/sitemap.xml

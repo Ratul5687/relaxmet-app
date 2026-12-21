@@ -1,0 +1,23 @@
+{
+  "name": "monsathi-security-functions",
+  "version": "0.1.0",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore,storage --project demo-monerbondhu \"node --test test/security-rules.test.js\""
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@types/node": "^22.10.0",
+    "firebase-tools": "^14.0.0",
+    "typescript": "^5.8.0"
+  }
+}

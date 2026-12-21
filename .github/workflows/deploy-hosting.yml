@@ -1,0 +1,74 @@
+# Deploys website + admin to Firebase Hosting on every push to main.
+#
+# One-time repository setup (never commit these values):
+#   Secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU = service-account JSON with
+#     Firebase Hosting Admin on monerbondhu-wellness.
+#   Secrets FIREBASE_WEB_API_KEY, FIREBASE_WEB_APP_ID,
+#     FIREBASE_WEB_MESSAGING_SENDER_ID, FIREBASE_WEB_AUTH_DOMAIN,
+#     FIREBASE_WEB_STORAGE_BUCKET = the public Firebase web config values used
+#     for the admin Flutter build (same values as /__/firebase/init.json).
+#
+# Content published from the admin panel goes straight to Firestore and does
+# NOT trigger this workflow. Code changes do.
+name: Deploy Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Regenerate static pages and hosting payload
+        run: |
+          node website/tools/generate-pages.mjs
+          node website/tools/generate-demo-files.mjs
+          mkdir -p backend/firebase/website
+          cp -r website/. backend/firebase/website/
+          rm -rf backend/firebase/website/tools
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build admin web
+        working-directory: admin
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --no-wasm-dry-run \
+            --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_WEB_API_KEY }} \
+            --dart-define=FIREBASE_APP_ID=${{ secrets.FIREBASE_WEB_APP_ID }} \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID=${{ secrets.FIREBASE_WEB_MESSAGING_SENDER_ID }} \
+            --dart-define=FIREBASE_PROJECT_ID=monerbondhu-wellness \
+            --dart-define=FIREBASE_AUTH_DOMAIN=${{ secrets.FIREBASE_WEB_AUTH_DOMAIN }} \
+            --dart-define=FIREBASE_STORAGE_BUCKET=${{ secrets.FIREBASE_WEB_STORAGE_BUCKET }}
+
+      - name: Stage admin hosting payload
+        run: |
+          mkdir -p backend/firebase/admin
+          cp -r admin/build/web/. backend/firebase/admin/
+
+      - name: Materialize Google credentials outside the repository checkout
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Deploy website and admin hosting targets
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: npx --yes firebase-tools@latest deploy --only hosting:website,hosting:admin --project monerbondhu-wellness --non-interactive
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"

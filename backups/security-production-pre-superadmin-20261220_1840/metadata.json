@@ -1,0 +1,20 @@
+{
+  "projectId": "monerbondhu-wellness",
+  "backedUpAt": "2026-12-20T10:46:41.632Z",
+  "production": {
+    "firestore": {
+      "ruleset": "74b0184b-d01b-4f44-b49d-c06ddf9759d4",
+      "createTime": "Sat, 19 Dec 2026 18:23:43 GMT",
+      "sha256": "591053dae51035fac470ffa7a472d46de9b8d762071b4c86bd328e729bbdb6e8"
+    },
+    "storage": {
+      "status": "unavailable",
+      "message": "Requested entity was not found."
+    }
+  },
+  "candidateSha256": {
+    "firestore.rules": "e2f5affea72a220c3fd2989ae5afc3cb652f0a99fbbcfc82e65910c62abb3f29",
+    "storage.rules": "31dfd6c7c584c41fff7adbaadfcfa679524dddd1dd4e897585e37293156372ae",
+    "firestore.indexes.json": "ad9acc4f764a1d20044f022a2879e05f71887bde9431dfe8b71fb661c0e4e96e"
+  }
+}

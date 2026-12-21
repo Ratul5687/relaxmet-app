@@ -1,0 +1,135 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function adminDocumentExists() {
+      return firestore.exists(
+        /databases/(default)/documents/adminUsers/$(request.auth.uid)
+      );
+    }
+
+    function hasDocumentRole(role) {
+      return adminDocumentExists()
+        && firestore.get(
+          /databases/(default)/documents/adminUsers/$(request.auth.uid)
+        ).data.active == true
+        && role in firestore.get(
+          /databases/(default)/documents/adminUsers/$(request.auth.uid)
+        ).data.roles;
+    }
+
+    // Firestore role documents take precedence over legacy custom claims.
+    function hasRole(role) {
+      return signedIn() && (
+        hasDocumentRole(role)
+        || (!adminDocumentExists() && role in request.auth.token.get('roles', []))
+      );
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function canManageContent() {
+      return hasRole('superAdmin') || hasRole('contentAdmin');
+    }
+
+    function canVerifyProfessionals() {
+      return hasRole('superAdmin') || hasRole('professionalVerifier');
+    }
+
+    function canManagePharmacy() {
+      return hasRole('superAdmin') || hasRole('pharmacyAdmin');
+    }
+
+    function isSmallImage(maxBytes) {
+      return request.resource.size <= maxBytes
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isDocumentUpload() {
+      return request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
+    }
+
+    function isPublicImage() {
+      return isSmallImage(5 * 1024 * 1024);
+    }
+
+    function isPublicAudio() {
+      return request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType in [
+          'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg'
+        ];
+    }
+
+    function isPublicVideo() {
+      return request.resource.size <= 50 * 1024 * 1024
+        && request.resource.contentType in ['video/mp4', 'video/webm'];
+    }
+
+    function canManagePublicMedia(collection) {
+      return canManageContent()
+        || (collection == 'professionals' && canVerifyProfessionals())
+        || (collection == 'medicines' && canManagePharmacy());
+    }
+
+    match /profile-images/{userId}/{fileName} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isSmallImage(5 * 1024 * 1024);
+    }
+
+    match /professional-credentials/{professionalId}/{fileName} {
+      allow read: if isOwner(professionalId) || canVerifyProfessionals();
+      allow create: if isOwner(professionalId) && isDocumentUpload();
+      allow update: if false;
+      // Verification evidence cannot be removed by the applicant.
+      allow delete: if canVerifyProfessionals();
+    }
+
+    match /prescriptions/{userId}/{prescriptionId}/{fileName} {
+      allow read: if isOwner(userId) || canManagePharmacy();
+      allow create: if isOwner(userId) && isDocumentUpload();
+      allow update, delete: if false;
+    }
+
+    match /pharmacy-license-uploads/{userId}/{fileName} {
+      allow read: if isOwner(userId) || canManagePharmacy();
+      allow create: if isOwner(userId) && isDocumentUpload();
+      allow update: if false;
+      allow delete: if isOwner(userId);
+    }
+
+    function isPublicResourceDocument() {
+      return request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType in [
+          'application/pdf', 'application/epub+zip', 'application/zip',
+          'application/x-zip-compressed', 'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ];
+    }
+
+    // This prefix is exclusively for intentionally public app media. Private
+    // credentials, prescriptions and profile files stay in separate prefixes.
+    match /public-content/{collection}/{contentId}/{fileName} {
+      allow read: if true;
+      allow create: if canManagePublicMedia(collection)
+        && (isPublicImage() || isPublicAudio() || isPublicVideo()
+          || (collection == 'resources' && isPublicResourceDocument()));
+      // Immutable object names prevent accidental replacement of live content.
+      allow update: if false;
+      allow delete: if canManagePublicMedia(collection);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

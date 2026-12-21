@@ -1,0 +1,305 @@
+import 'package:flutter/foundation.dart';
+
+import 'audio_catalog.dart';
+import 'wellness_catalog.dart';
+
+String formatMinorUnits(int cents, String currency) {
+  final whole = cents ~/ 100;
+  final remainder = cents.remainder(100);
+  final amount = remainder == 0
+      ? '$whole'
+      : '$whole.${remainder.toString().padLeft(2, '0')}';
+  return currency == 'BDT' ? '৳$amount' : '$currency $amount';
+}
+
+abstract final class RemoteCollections {
+  static const professionals = 'professionals';
+  static const availabilitySlots = 'availabilitySlots';
+  static const audioContent = 'audioContent';
+  static const premiumPlans = 'premiumPlans';
+  static const wellnessActivities = 'wellnessActivities';
+  static const banners = 'banners';
+  static const faqs = 'faqs';
+  static const appSettings = 'appSettings';
+
+  static const all = [
+    professionals,
+    availabilitySlots,
+    audioContent,
+    premiumPlans,
+    wellnessActivities,
+    banners,
+    faqs,
+    appSettings,
+  ];
+}
+
+@immutable
+class RemoteDocument {
+  const RemoteDocument(this.id, this.data);
+
+  final String id;
+  final Map<String, dynamic> data;
+}
+
+@immutable
+class RemoteSnapshot {
+  const RemoteSnapshot({
+    required this.collection,
+    required this.documents,
+    required this.receivedAt,
+    this.fromCache = false,
+  });
+
+  final String collection;
+  final List<RemoteDocument> documents;
+  final DateTime receivedAt;
+  final bool fromCache;
+}
+
+@immutable
+class RemoteAppointmentRequest {
+  const RemoteAppointmentRequest({
+    required this.doctorId,
+    required this.slotId,
+    required this.scheduledAt,
+    this.patientName,
+    this.patientNote,
+  });
+
+  final String doctorId;
+  final String slotId;
+  final DateTime scheduledAt;
+  final String? patientName;
+  final String? patientNote;
+
+  Map<String, dynamic> appointmentFields() {
+    final name = patientName?.trim();
+    final note = patientNote?.trim();
+    return {
+      'doctorId': doctorId,
+      'slotId': slotId,
+      'scheduledAt': scheduledAt,
+      'status': 'pending',
+      if (name != null && name.isNotEmpty) 'patientName': name,
+      if (note != null && note.isNotEmpty) 'patientNote': note,
+    };
+  }
+}
+
+class AnonymousAuthDisabledException implements Exception {
+  const AnonymousAuthDisabledException();
+}
+
+abstract interface class RemoteContentRepository {
+  Stream<RemoteSnapshot> watch(String collection);
+
+  Future<void> requestAppointment(RemoteAppointmentRequest request);
+
+  bool get hasAuthenticatedUser;
+}
+
+@immutable
+class RemoteProfessional {
+  const RemoteProfessional({
+    required this.id,
+    required this.nameBn,
+    required this.nameEn,
+    required this.specialtyBn,
+    required this.specialtyEn,
+    required this.qualificationsBn,
+    required this.qualificationsEn,
+    required this.bioBn,
+    required this.bioEn,
+    required this.photoUrl,
+    required this.videoUrl,
+    required this.consultationFeeCents,
+    required this.currency,
+    required this.verifiedBy,
+    required this.verifiedAt,
+  });
+
+  final String id;
+  final String nameBn;
+  final String nameEn;
+  final String specialtyBn;
+  final String specialtyEn;
+  final String qualificationsBn;
+  final String qualificationsEn;
+  final String bioBn;
+  final String bioEn;
+  final String? photoUrl;
+  final String? videoUrl;
+  final int consultationFeeCents;
+  final String currency;
+  final String verifiedBy;
+  final DateTime verifiedAt;
+
+  String name(bool bengali) => bengali ? nameBn : nameEn;
+  String specialty(bool bengali) => bengali ? specialtyBn : specialtyEn;
+  String qualifications(bool bengali) =>
+      bengali ? qualificationsBn : qualificationsEn;
+  String bio(bool bengali) => bengali ? bioBn : bioEn;
+}
+
+@immutable
+class RemoteAvailabilitySlot {
+  const RemoteAvailabilitySlot({
+    required this.id,
+    required this.doctorId,
+    required this.startAt,
+    required this.endAt,
+  });
+
+  final String id;
+  final String doctorId;
+  final DateTime startAt;
+  final DateTime endAt;
+}
+
+enum RemotePlanInterval { monthly, yearly }
+
+@immutable
+class RemotePremiumPlan {
+  const RemotePremiumPlan({
+    required this.id,
+    required this.titleBn,
+    required this.titleEn,
+    required this.descriptionBn,
+    required this.descriptionEn,
+    required this.priceCents,
+    required this.currency,
+    required this.interval,
+    required this.featuresBn,
+    required this.featuresEn,
+    required this.order,
+  });
+
+  final String id;
+  final String titleBn;
+  final String titleEn;
+  final String descriptionBn;
+  final String descriptionEn;
+  final int priceCents;
+  final String currency;
+  final RemotePlanInterval interval;
+  final List<String> featuresBn;
+  final List<String> featuresEn;
+  final int order;
+
+  String title(bool bengali) => bengali ? titleBn : titleEn;
+  String description(bool bengali) => bengali ? descriptionBn : descriptionEn;
+  List<String> features(bool bengali) => bengali ? featuresBn : featuresEn;
+}
+
+@immutable
+class RemoteBanner {
+  const RemoteBanner({
+    required this.id,
+    required this.titleBn,
+    required this.titleEn,
+    required this.bodyBn,
+    required this.bodyEn,
+    required this.imageUrl,
+    required this.actionRoute,
+    required this.order,
+  });
+
+  final String id;
+  final String titleBn;
+  final String titleEn;
+  final String bodyBn;
+  final String bodyEn;
+  final String? imageUrl;
+  final String? actionRoute;
+  final int order;
+
+  String title(bool bengali) => bengali ? titleBn : titleEn;
+  String body(bool bengali) => bengali ? bodyBn : bodyEn;
+}
+
+@immutable
+class RemoteFaq {
+  const RemoteFaq({
+    required this.id,
+    required this.questionBn,
+    required this.questionEn,
+    required this.answerBn,
+    required this.answerEn,
+    required this.order,
+  });
+
+  final String id;
+  final String questionBn;
+  final String questionEn;
+  final String answerBn;
+  final String answerEn;
+  final int order;
+
+  String question(bool bengali) => bengali ? questionBn : questionEn;
+  String answer(bool bengali) => bengali ? answerBn : answerEn;
+}
+
+@immutable
+class RemoteAnnouncement {
+  const RemoteAnnouncement({
+    required this.titleBn,
+    required this.titleEn,
+    required this.bodyBn,
+    required this.bodyEn,
+  });
+
+  final String titleBn;
+  final String titleEn;
+  final String bodyBn;
+  final String bodyEn;
+}
+
+@immutable
+class RemoteAppSettings {
+  const RemoteAppSettings({
+    this.categories = const [],
+    this.announcements = const [],
+    this.featuredAudioId,
+  });
+
+  static const empty = RemoteAppSettings();
+
+  final List<AudioCategory> categories;
+  final List<RemoteAnnouncement> announcements;
+  final String? featuredAudioId;
+}
+
+@immutable
+class RemoteContentData {
+  const RemoteContentData(this.collections);
+
+  static const empty = RemoteContentData({});
+
+  final Map<String, List<Object?>> collections;
+
+  List<RemoteProfessional> get professionals =>
+      _typed(RemoteCollections.professionals);
+  List<RemoteAvailabilitySlot> get availabilitySlots =>
+      _typed(RemoteCollections.availabilitySlots);
+  List<AudioTrack> get audio => _typed(RemoteCollections.audioContent);
+  List<RemotePremiumPlan> get premiumPlans =>
+      _typed(RemoteCollections.premiumPlans);
+  List<WellnessActivity> get wellnessActivities =>
+      _typed(RemoteCollections.wellnessActivities);
+  List<RemoteBanner> get banners => _typed(RemoteCollections.banners);
+  List<RemoteFaq> get faqs => _typed(RemoteCollections.faqs);
+
+  RemoteAppSettings get settings {
+    final items = collections[RemoteCollections.appSettings];
+    if (items == null || items.isEmpty) return RemoteAppSettings.empty;
+    final first = items.first;
+    return first is RemoteAppSettings ? first : RemoteAppSettings.empty;
+  }
+
+  List<T> _typed<T>(String collection) {
+    final items = collections[collection];
+    if (items == null) return const [];
+    return List<T>.unmodifiable(items.whereType<T>());
+  }
+}

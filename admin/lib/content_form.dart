@@ -1,0 +1,587 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'admin_repository.dart';
+import 'app_theme.dart';
+import 'auth.dart';
+import 'content_schema.dart';
+import 'media_service.dart';
+
+class ContentEditorDialog extends StatefulWidget {
+  const ContentEditorDialog({
+    super.key,
+    required this.schema,
+    required this.record,
+  });
+
+  final ContentSchema schema;
+  final ContentRecord? record;
+
+  @override
+  State<ContentEditorDialog> createState() => _ContentEditorDialogState();
+}
+
+class _ContentEditorDialogState extends State<ContentEditorDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controllers = <String, TextEditingController>{};
+  final _booleans = <String, bool>{};
+  final _selections = <String, String?>{};
+  final _dates = <String, DateTime?>{};
+  final _pendingUploads = <String, PickedMedia>{};
+  late final TextEditingController _documentId;
+  bool _busy = false;
+  String? _error;
+
+  ContentSchema get _schema => widget.schema;
+  bool get _isNew => widget.record == null;
+
+  @override
+  void initState() {
+    super.initState();
+    _documentId = TextEditingController(text: widget.record?.id ?? '');
+    for (final field in _schema.fields) {
+      final value = widget.record?.data[field.key] ?? field.defaultValue;
+      switch (field.kind) {
+        case FieldKind.boolean:
+          _booleans[field.key] = value == true;
+        case FieldKind.select:
+          _selections[field.key] = value?.toString();
+        case FieldKind.timestamp:
+          _dates[field.key] = value is DateTime ? value : null;
+        case FieldKind.text:
+        case FieldKind.multiline:
+        case FieldKind.integer:
+        case FieldKind.image:
+        case FieldKind.audio:
+        case FieldKind.video:
+        case FieldKind.document:
+          _controllers[field.key] = TextEditingController(
+            text: value?.toString() ?? '',
+          );
+        case FieldKind.json:
+          _controllers[field.key] = TextEditingController(
+            text: value == null
+                ? ''
+                : const JsonEncoder.withIndent('  ').convert(value),
+          );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _documentId.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<AdminSession>();
+    final canWrite = _schema.canWrite(session.roles);
+    final height = math.min(820.0, MediaQuery.sizeOf(context).height - 24);
+    return PopScope(
+      canPop: !_busy,
+      child: Dialog(
+        backgroundColor: AdminColors.card,
+        insetPadding: const EdgeInsets.all(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: SizedBox(
+            height: height,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _isNew
+                                  ? 'New ${_schema.title}'
+                                  : canWrite
+                                  ? 'Edit ${_schema.title}'
+                                  : 'View ${_schema.title}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (!_isNew)
+                              Text(
+                                widget.record!.id,
+                                style: const TextStyle(
+                                  color: AdminColors.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_busy) const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 8,
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_schema.documentIdRequired || !_isNew) ...[
+                            TextFormField(
+                              key: const Key('field-document-id'),
+                              controller: _documentId,
+                              enabled: _isNew && canWrite && !_busy,
+                              decoration: InputDecoration(
+                                labelText: _isNew
+                                    ? _schema.documentIdLabel
+                                    : 'Document ID',
+                              ),
+                              validator: (value) {
+                                if (!_schema.documentIdRequired) return null;
+                                final id = value?.trim() ?? '';
+                                if (id.isEmpty) {
+                                  return '${_schema.documentIdLabel} is required.';
+                                }
+                                if (id.contains('/')) {
+                                  return 'Document ID cannot contain a slash.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          ..._schema.fields
+                              .where(
+                                (field) => field.key != _schema.documentIdField,
+                              )
+                              .map(
+                                (field) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 15),
+                                  child: _buildField(field, session.roles),
+                                ),
+                              ),
+                          if (_error != null)
+                            Container(
+                              key: const Key('editor-error'),
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AdminColors.coral.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: AdminColors.coral,
+                                ),
+                              ),
+                            ),
+                          const Text(
+                            'Writes commit atomically with an audit log. Use active/published controls to deactivate content; records are not destructively deleted.',
+                            style: TextStyle(
+                              color: AdminColors.muted,
+                              fontSize: 12,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    color: AdminColors.navy,
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(28),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                        child: const Text('Close'),
+                      ),
+                      const SizedBox(width: 8),
+                      if (canWrite)
+                        FilledButton.icon(
+                          key: const Key('save-content'),
+                          onPressed: _busy ? null : _save,
+                          icon: _busy
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: Text(_busy ? 'Committing…' : 'Save changes'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildField(FieldSpec field, Set<AdminRole> roles) {
+    final enabled = _schema.canEditField(field, roles) && !_busy;
+    if (field.kind == FieldKind.boolean) {
+      return SwitchListTile(
+        key: Key('field-${field.key}'),
+        value: _booleans[field.key] ?? false,
+        onChanged: enabled
+            ? (value) => setState(() => _booleans[field.key] = value)
+            : null,
+        title: Text(field.label),
+        subtitle: field.help == null ? null : Text(field.help!),
+        contentPadding: EdgeInsets.zero,
+      );
+    }
+    if (field.kind == FieldKind.select) {
+      final current = _selections[field.key];
+      final options = <String>{...field.options, ?current};
+      return DropdownButtonFormField<String>(
+        key: Key('field-${field.key}'),
+        initialValue: current,
+        decoration: InputDecoration(
+          labelText: field.required ? '${field.label} *' : field.label,
+          helperText: field.help,
+        ),
+        items: options
+            .map(
+              (option) =>
+                  DropdownMenuItem<String>(value: option, child: Text(option)),
+            )
+            .toList(),
+        onChanged: enabled
+            ? (value) => setState(() => _selections[field.key] = value)
+            : null,
+        validator: (value) {
+          if (field.required && (value == null || value.isEmpty)) {
+            return '${field.label} is required.';
+          }
+          if (value != null &&
+              field.options.isNotEmpty &&
+              !field.options.contains(value)) {
+            return '${field.label} has an unsupported value.';
+          }
+          return null;
+        },
+      );
+    }
+    if (field.kind == FieldKind.timestamp) {
+      return FormField<DateTime>(
+        key: Key('field-${field.key}'),
+        initialValue: _dates[field.key],
+        validator: (_) => field.required && _dates[field.key] == null
+            ? '${field.label} is required.'
+            : null,
+        builder: (state) {
+          final value = _dates[field.key];
+          return InputDecorator(
+            decoration: InputDecoration(
+              labelText: field.required ? '${field.label} *' : field.label,
+              errorText: state.errorText,
+              helperText: field.help,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value == null
+                        ? 'Not set'
+                        : value.toLocal().toString().substring(0, 16),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: enabled ? () => _pickDate(field) : null,
+                  icon: const Icon(Icons.event_outlined, size: 18),
+                  label: const Text('Choose'),
+                ),
+                if (value != null && enabled)
+                  IconButton(
+                    tooltip: 'Clear date',
+                    onPressed: () => setState(() {
+                      _dates[field.key] = null;
+                      state.didChange(null);
+                    }),
+                    icon: const Icon(Icons.clear, size: 18),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    final media = field.isMedia;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          key: Key('field-${field.key}'),
+          controller: _controllers[field.key],
+          enabled: enabled,
+          keyboardType: field.kind == FieldKind.integer
+              ? TextInputType.number
+              : TextInputType.text,
+          maxLines: field.kind == FieldKind.multiline
+              ? 4
+              : field.kind == FieldKind.json
+              ? 7
+              : 1,
+          decoration: InputDecoration(
+            labelText: field.required ? '${field.label} *' : field.label,
+            helperText:
+                field.help ??
+                (media
+                    ? 'Existing HTTPS URL, or choose a validated public file below.'
+                    : null),
+            alignLabelWithHint: true,
+          ),
+          validator: (value) => _validateTextField(field, value),
+        ),
+        if (media) ...[
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                key: Key('upload-${field.key}'),
+                onPressed: enabled ? () => _pickMedia(field) : null,
+                icon: const Icon(Icons.upload_file_outlined, size: 18),
+                label: Text('Choose ${field.kind.name}'),
+              ),
+              if (_pendingUploads[field.key] != null)
+                Text(
+                  '${_pendingUploads[field.key]!.name} · ${_pendingUploads[field.key]!.bytes.length} bytes',
+                  style: const TextStyle(color: AdminColors.cyan, fontSize: 12),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  String? _validateTextField(FieldSpec field, String? raw) {
+    final value = raw?.trim() ?? '';
+    if (field.required &&
+        value.isEmpty &&
+        !_pendingUploads.containsKey(field.key)) {
+      return '${field.label} is required.';
+    }
+    if (value.isEmpty) return null;
+    if (field.kind == FieldKind.integer) {
+      final number = int.tryParse(value);
+      if (number == null) return '${field.label} must be a whole number.';
+      if (field.minimum != null && number < field.minimum!) {
+        return '${field.label} must be at least ${field.minimum}.';
+      }
+    }
+    if (field.kind == FieldKind.json) {
+      try {
+        final decoded = jsonDecode(value);
+        if (field.jsonMustBeList && decoded is! List) {
+          return '${field.label} must be a JSON list.';
+        }
+        if (field.jsonMustBeObject && decoded is! Map) {
+          return '${field.label} must be a JSON object.';
+        }
+      } on FormatException {
+        return '${field.label} must contain valid JSON.';
+      }
+    }
+    if (field.isMedia) {
+      final uri = Uri.tryParse(value);
+      if (uri == null || !uri.hasAuthority || uri.scheme != 'https') {
+        return '${field.label} must be a valid HTTPS URL.';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _pickDate(FieldSpec field) async {
+    final current = _dates[field.key] ?? DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2200),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _dates[field.key] = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
+
+  Future<void> _pickMedia(FieldSpec field) async {
+    setState(() => _error = null);
+    try {
+      final picked = await context.read<MediaPicker>().pick(
+        mediaKindForField(field.kind),
+      );
+      if (picked != null && mounted) {
+        setState(() => _pendingUploads[field.key] = picked);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  Map<String, dynamic> _values() {
+    final values = <String, dynamic>{};
+    for (final field in _schema.fields) {
+      if (field.key == _schema.documentIdField) continue;
+      switch (field.kind) {
+        case FieldKind.boolean:
+          values[field.key] = _booleans[field.key] ?? false;
+        case FieldKind.select:
+          values[field.key] = _selections[field.key];
+        case FieldKind.timestamp:
+          values[field.key] = _dates[field.key];
+        case FieldKind.integer:
+          final text = _controllers[field.key]!.text.trim();
+          values[field.key] = text.isEmpty ? null : int.parse(text);
+        case FieldKind.json:
+          final text = _controllers[field.key]!.text.trim();
+          values[field.key] = text.isEmpty ? null : jsonDecode(text);
+        case FieldKind.text:
+        case FieldKind.multiline:
+        case FieldKind.image:
+        case FieldKind.audio:
+        case FieldKind.video:
+        case FieldKind.document:
+          final text = _controllers[field.key]!.text.trim();
+          values[field.key] = text.isEmpty ? null : text;
+      }
+    }
+    return values;
+  }
+
+  Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final repository = context.read<AdminRepository>();
+    final uploader = context.read<MediaUploader?>();
+    final session = context.read<AdminSession>();
+    final values = _values();
+    final documentId = _isNew
+        ? _documentId.text.trim().isEmpty
+              ? repository.newDocumentId(_schema.collection)
+              : _documentId.text.trim()
+        : widget.record!.id;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final completedUploads = <UploadedMedia>[];
+    try {
+      for (final entry in _pendingUploads.entries) {
+        if (uploader == null) {
+          throw StateError('Media upload is not configured.');
+        }
+        final uploaded = await uploader.upload(
+          collection: _schema.collection,
+          documentId: documentId,
+          kind: mediaKindForField(_schema.field(entry.key)!.kind),
+          file: entry.value,
+        );
+        completedUploads.add(uploaded);
+        values[entry.key] = uploaded.downloadUrl;
+        if (_schema.collection == 'resources' && entry.key == 'fileUrl') {
+          values['fileSizeBytes'] = entry.value.bytes.length;
+          final existingName = values['fileName'] as String?;
+          if (existingName == null || existingName.isEmpty) {
+            values['fileName'] = MediaValidation.safeFileName(entry.value.name);
+          }
+        }
+      }
+      _validatePublication(values);
+      await repository.saveContent(
+        ContentWrite(
+          schema: _schema,
+          documentId: documentId,
+          values: values,
+          actorUid: session.account!.uid,
+          roles: session.roles,
+          isNew: _isNew,
+          original: widget.record?.data ?? const <String, dynamic>{},
+        ),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      for (final upload in completedUploads.reversed) {
+        try {
+          await uploader?.delete(upload);
+        } catch (_) {
+          // Best-effort rollback preserves the original save error.
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error.toString();
+        });
+      }
+    }
+  }
+
+  void _validatePublication(Map<String, dynamic> values) {
+    final merged = <String, dynamic>{...?widget.record?.data, ...values};
+    if (_schema.collection == 'professionals' &&
+        merged['isPublic'] == true &&
+        (merged['verificationStatus'] != 'verified' ||
+            merged['verified'] != true)) {
+      throw StateError(
+        'Set verificationStatus=verified and verified=true before making a professional public.',
+      );
+    }
+  }
+}

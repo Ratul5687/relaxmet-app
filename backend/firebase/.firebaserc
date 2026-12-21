@@ -1,0 +1,20 @@
+{
+  "projects": {
+    "default": "monerbondhu-wellness"
+  },
+  "targets": {
+    "monerbondhu-wellness": {
+      "hosting": {
+        "website": [
+          "monerbondhu-wellness-web"
+        ],
+        "app": [
+          "monerbondhu-wellness"
+        ],
+        "admin": [
+          "monerbondhu-wellness-admin"
+        ]
+      }
+    }
+  }
+}

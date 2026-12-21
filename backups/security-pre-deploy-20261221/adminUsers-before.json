@@ -1,0 +1,44 @@
+{
+  "documents": [
+    {
+      "name": "projects/monerbondhu-wellness/databases/(default)/documents/adminUsers/rJUscNuuQSVuH05gTPCdtWI8ynF3",
+      "fields": {
+        "updatedBy": {
+          "stringValue": "firebase-admin-sdk:first-super-admin"
+        },
+        "active": {
+          "booleanValue": true
+        },
+        "updatedAt": {
+          "timestampValue": "2026-12-20T10:56:19.193Z"
+        },
+        "roles": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "superAdmin"
+              }
+            ]
+          }
+        },
+        "displayName": {
+          "stringValue": "Super Admin"
+        },
+        "auditId": {
+          "stringValue": "5GsHLD6Cz64l2zVoTdlo"
+        },
+        "createdAt": {
+          "timestampValue": "2026-12-20T10:56:19.193Z"
+        },
+        "email": {
+          "stringValue": "sundorfull01@gmail.com"
+        },
+        "createdBy": {
+          "stringValue": "firebase-admin-sdk:first-super-admin"
+        }
+      },
+      "createTime": "2026-12-20T10:56:19.322772Z",
+      "updateTime": "2026-12-20T10:56:19.322772Z"
+    }
+  ]
+}

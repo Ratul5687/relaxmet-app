@@ -1,0 +1,39 @@
+# Flutter and Dart
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+
+# Editors
+.idea/
+.vscode/
+*.iml
+
+# Local credentials and signing files
+**/.env
+**/.env.*
+**/key.properties
+**/*.jks
+**/*.keystore
+**/service-account*.json
+**/service_account*.json
+
+# Node and Cloud Functions
+**/node_modules/
+**/*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local backups and test captures (large binaries, kept on disk only)
+backups/*.zip
+backups/**/*.zip
+.screenshots/
+*.apk
+
+# Generated Firebase Hosting copy of website/ (scripts/sync-website-hosting.ps1)
+backend/firebase/website/
+backend/firebase/public/
+backend/firebase/admin/
