@@ -1,7 +1,7 @@
 // Generates the static page shells, sitemap and robots.txt for the website.
 // Content itself is rendered at runtime from Firestore (or the demo seed).
 // Run: node website/tools/generate-pages.mjs
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -105,5 +105,11 @@ for (const item of pages) {
 mkdirSync(join(root, 'assets'), { recursive: true });
 writeFileSync(join(root, 'assets', 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0e6e5c"/><text x="32" y="44" font-size="36" text-anchor="middle" fill="#fff" font-family="sans-serif">ম</text></svg>');
 writeFileSync(join(root, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /assets/seed/\n\nSitemap: ${SITE}/sitemap.xml\n`);
-writeFileSync(join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter((p) => p.file !== '404.html').map((p) => `  <url><loc>${p.file === 'index.html' ? `${SITE}/` : `${SITE}/${p.file.replace(/\.html$/, '')}`}</loc></url>`).join('\n')}\n</urlset>\n`);
+// Demo articles are listed too, so search engines can reach them before the CMS is live.
+const seed = JSON.parse(readFileSync(join(root, 'assets/seed/content.json'), 'utf8'));
+const articleUrls = (seed.articles || [])
+  .filter((article) => article.published !== false)
+  .map((article) => `  <url><loc>${SITE}/article?slug=${encodeURIComponent(article.id || article.slug)}</loc></url>`);
+
+writeFileSync(join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter((p) => p.file !== '404.html').map((p) => `  <url><loc>${p.file === 'index.html' ? `${SITE}/` : `${SITE}/${p.file.replace(/\.html$/, '')}`}</loc></url>`).join('\n')}\n${articleUrls.join('\n')}\n</urlset>\n`);
 console.log(`Generated ${pages.length} pages + sitemap.xml + robots.txt + favicon.svg`);

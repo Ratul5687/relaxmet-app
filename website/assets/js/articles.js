@@ -73,7 +73,9 @@ async function renderDetail() {
       </div>
     </div></section>
     ${related.length ? `<section class="section alt"><div class="container"><div class="section-head"><h2>${lang === 'bn' ? 'আরও পড়ুন' : 'Related reading'}</h2></div><div class="grid cols-3">${related.map((a, i) => articleCard(a, i + 1)).join('')}</div></div></section>` : ''}`);
-  const url = `${location.origin}/article.html?slug=${encodeURIComponent(article.id)}`;
+  const url = `${location.origin}/article?slug=${encodeURIComponent(article.id || article.slug)}`;
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
+  document.querySelector('meta[property="og:url"]')?.setAttribute('content', url);
   document.getElementById('copy').onclick = async () => {
     await navigator.clipboard.writeText(url);
     toast(lang === 'bn' ? 'লিংক কপি হয়েছে' : 'Link copied');
