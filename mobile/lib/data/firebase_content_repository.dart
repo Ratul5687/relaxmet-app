@@ -74,12 +74,40 @@ class FirebaseContentRepository implements RemoteContentRepository {
     if (user == null) {
       throw StateError('Firebase sign-in did not return a user');
     }
+    final uid = user.uid;
     final fields = request.appointmentFields();
     fields['scheduledAt'] = Timestamp.fromDate(request.scheduledAt);
-    await _firestore.collection('appointments').add({
-      'userId': user.uid,
-      ...fields,
-      'createdAt': FieldValue.serverTimestamp(),
+    final appointmentRef = _firestore.collection('appointments').doc();
+    final slotRef = _firestore
+        .collection('availabilitySlots')
+        .doc(request.slotId);
+    // The appointment and the slot reservation are written in one transaction,
+    // which is what prevents two patients from taking the same slot.
+    await _firestore.runTransaction((transaction) async {
+      final slotSnapshot = await transaction.get(slotRef);
+      if (!slotSnapshot.exists) {
+        throw StateError('slot-missing');
+      }
+      final slot = slotSnapshot.data() ?? const <String, dynamic>{};
+      if (slot['active'] != true) {
+        throw StateError('slot-inactive');
+      }
+      final booked = slot['bookedAppointmentId'];
+      if (booked is String && booked.isNotEmpty) {
+        throw StateError('slot-taken');
+      }
+      transaction.set(appointmentRef, {
+        'userId': uid,
+        'createdBy': uid,
+        ...fields,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(slotRef, {
+        'bookedAppointmentId': appointmentRef.id,
+        'reservedUntil': Timestamp.fromDate(
+          DateTime.now().add(const Duration(minutes: 15)),
+        ),
+      });
     });
   }
 

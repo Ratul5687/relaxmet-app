@@ -91,6 +91,10 @@ abstract interface class AdminAuthGateway {
 
   Stream<AdminDirectoryEntry?> watchAdminUser(String uid);
 
+  /// True when this account owns a doctor profile. Used to route the same
+  /// sign-in form to the doctor portal instead of denying access.
+  Future<bool> hasDoctorProfile(String uid);
+
   Future<void> changePassword(AuthAccount account, String newPassword);
 
   Future<void> signOut();
@@ -170,6 +174,17 @@ class FirebaseAdminAuthGateway implements AdminAuthGateway {
   }
 
   @override
+  Future<bool> hasDoctorProfile(String uid) async {
+    try {
+      final snapshot = await _firestore.collection('professionals').doc(uid).get();
+      return snapshot.exists && snapshot.data()?['userId'] == uid;
+    } on FirebaseException {
+      // A missing document or a denied read both mean "not a doctor".
+      return false;
+    }
+  }
+
+  @override
   Future<void> changePassword(AuthAccount account, String newPassword) async {
     final user = _auth.currentUser;
     if (user == null || user.uid != account.uid) {
@@ -210,6 +225,7 @@ enum SessionStatus {
   checkingAccess,
   authenticated,
   accessDenied,
+  doctorPortal,
 }
 
 class AdminSession extends ChangeNotifier {
@@ -226,6 +242,7 @@ class AdminSession extends ChangeNotifier {
   int _revision = 0;
   bool _hadAccount = false;
   bool _explicitSignOut = false;
+  bool _disposed = false;
 
   SessionStatus _status = SessionStatus.initializing;
   AuthAccount? _account;
@@ -238,6 +255,7 @@ class AdminSession extends ChangeNotifier {
   Set<AdminRole> get roles => _roles;
   String? get message => _message;
   bool get isAuthenticated => _status == SessionStatus.authenticated;
+  bool get isDoctor => _status == SessionStatus.doctorPortal;
   bool get mustChangePassword => isAuthenticated && _mustChangePassword;
 
   Future<void> changePassword(String newPassword) async {
@@ -370,15 +388,39 @@ class AdminSession extends ChangeNotifier {
       return;
     }
     if (claimRoles.isEmpty) {
-      unawaited(
-        _denyAccess(
-          'This account has no privileged admin access. Contact a super admin.',
-          revision,
-        ),
-      );
+      final account = _account;
+      if (account == null) {
+        unawaited(_denyAccess('Sign in again.', revision));
+        return;
+      }
+      unawaited(_resolveDoctorAccess(account, revision));
       return;
     }
     _authorize(claimRoles);
+  }
+
+  // A signed-in account with no admin role may still be a doctor. Doctors are
+  // never granted admin access; they are routed to their own portal.
+  Future<void> _resolveDoctorAccess(AuthAccount account, int revision) async {
+    var isDoctor = false;
+    try {
+      isDoctor = await _gateway.hasDoctorProfile(account.uid);
+    } catch (_) {
+      isDoctor = false;
+    }
+    if (revision != _revision) return;
+    if (isDoctor) {
+      _roles = const <AdminRole>{};
+      _mustChangePassword = false;
+      _status = SessionStatus.doctorPortal;
+      _message = null;
+      notifyListeners();
+      return;
+    }
+    await _denyAccess(
+      'This account has no privileged admin access. Contact a super admin.',
+      revision,
+    );
   }
 
   void _authorize(Set<AdminRole> roles) {
@@ -410,7 +452,16 @@ class AdminSession extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    // A gateway callback can land after the widget tree is gone; dropping the
+    // notification is safer than asserting inside a disposed ChangeNotifier.
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     ++_revision;
     unawaited(_accountSubscription.cancel());
     unawaited(_directorySubscription?.cancel());

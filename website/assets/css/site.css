@@ -566,6 +566,39 @@ textarea { min-height: 150px; resize: vertical; }
   color: #93aaa2;
 }
 
+/* ---------- Booking dialog ---------- */
+.mb-dialog {
+  width: min(680px, 94vw);
+  max-height: 88vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+
+.mb-dialog::backdrop { background: rgba(9, 22, 20, 0.55); }
+.mb-dialog > #booking-body { padding: 24px 26px 28px; }
+
+.mb-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.mb-dialog-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.mb-dialog-head p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+.mb-dialog .field input,
+.mb-dialog .field select,
+.mb-dialog .field textarea { width: 100%; }
+
+code { font-size: 0.9em; background: var(--brand-soft); padding: 2px 6px; border-radius: 6px; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1020px) {
   .grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

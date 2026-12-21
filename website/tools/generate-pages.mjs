@@ -16,6 +16,8 @@ const pages = [
   { file: 'resources.html', page: 'resources', script: 'resources', title: 'ডিজিটাল রিসোর্স লাইব্রেরি — মনের বন্ধু', desc: 'ফ্রি PDF, ই-বুক, পড়ার নোট, গাইড, চেকলিস্ট ও টেমপ্লেট ডাউনলোড করুন।' },
   { file: 'media.html', page: 'media', script: 'media', title: 'অডিও ও ভিডিও লাইব্রেরি — মনের বন্ধু', desc: 'অনুপ্রেরণামূলক অডিও ও শেখার ভিডিও, সরাসরি ব্রাউজারে।' },
   { file: 'search.html', page: 'search', script: 'misc', title: 'খুঁজুন — মনের বন্ধু', desc: 'লেখা, রিসোর্স, অডিও ও ভিডিও খুঁজুন।' },
+  { file: 'doctors.html', page: 'doctors', script: 'doctors', title: 'ডাক্তার ও অ্যাপয়েন্টমেন্ট — মনের বন্ধু', desc: 'যাচাইকৃত ডাক্তারদের প্রোফাইল দেখুন, ফাঁকা সময় বেছে নিন এবং অ্যাপয়েন্টমেন্টের অনুরোধ পাঠান।' },
+  { file: 'account.html', page: 'account', script: 'account', title: 'আমার অ্যাকাউন্ট ও অ্যাপয়েন্টমেন্ট — মনের বন্ধু', desc: 'লগইন করুন, নিজের অ্যাপয়েন্টমেন্টের অবস্থা ও নোটিফিকেশন দেখুন।' },
   { file: 'contact.html', page: 'contact', script: 'misc', title: 'যোগাযোগ — মনের বন্ধু', desc: 'মতামত ও যোগাযোগের ফর্ম।' },
   {
     file: 'about.html', page: 'about', script: 'misc', title: 'আমাদের সম্পর্কে — মনের বন্ধু', desc: 'প্ল্যাটফর্মের লক্ষ্য ও পরিকল্পনা।',

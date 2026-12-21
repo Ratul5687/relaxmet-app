@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import 'app_theme.dart';
 import 'auth.dart';
+import 'appointments_page.dart';
 import 'content_page.dart';
 import 'content_schema.dart';
 import 'dashboard_page.dart';
+import 'doctors_page.dart';
 
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
@@ -18,20 +20,34 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   String _selectedId = 'dashboard';
 
+  static const _customSections = <String, String>{
+    'appointments-board': 'Appointments board',
+    'doctors-board': 'Doctors',
+  };
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<AdminSession>();
     final sections = adminContentSchemas
         .where((schema) => schema.canRead(session.roles))
         .toList();
-    final selectedIsAvailable =
-        _selectedId == 'dashboard' ||
+    final customIds = _customSectionIds(session);
+    final selectedIsAvailable = _selectedId == 'dashboard' ||
+        customIds.contains(_selectedId) ||
         sections.any((section) => section.id == _selectedId);
     if (!selectedIsAvailable) _selectedId = 'dashboard';
     final selectedSchema = sections
         .where((section) => section.id == _selectedId)
         .firstOrNull;
-    final title = selectedSchema?.title ?? 'Platform overview';
+    final title = _customSections[_selectedId] ?? selectedSchema?.title ?? 'Platform overview';
+
+    final Widget body = switch (_selectedId) {
+      'appointments-board' => const AppointmentsPage(),
+      'doctors-board' => const DoctorsPage(),
+      _ => selectedSchema == null
+          ? const DashboardPage()
+          : ContentPage(key: ValueKey(selectedSchema.id), schema: selectedSchema),
+    };
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -86,6 +102,7 @@ class _AdminShellState extends State<AdminShell> {
                   child: SafeArea(
                     child: _NavigationPanel(
                       sections: sections,
+                      customIds: customIds,
                       selectedId: _selectedId,
                       onSelected: (id) {
                         Navigator.of(context).pop();
@@ -115,21 +132,14 @@ class _AdminShellState extends State<AdminShell> {
                       color: AdminColors.navy,
                       child: _NavigationPanel(
                         sections: sections,
+                        customIds: customIds,
                         selectedId: _selectedId,
                         onSelected: (id) => setState(() => _selectedId = id),
                       ),
                     ),
                   ),
                 Expanded(
-                  child: SafeArea(
-                    top: false,
-                    child: selectedSchema == null
-                        ? const DashboardPage()
-                        : ContentPage(
-                            key: ValueKey(selectedSchema.id),
-                            schema: selectedSchema,
-                          ),
-                  ),
+                  child: SafeArea(top: false, child: body),
                 ),
               ],
             ),
@@ -138,16 +148,30 @@ class _AdminShellState extends State<AdminShell> {
       },
     );
   }
+  List<String> _customSectionIds(AdminSession session) {
+    final roles = session.roles;
+    final canOperateAppointments = roles.contains(AdminRole.superAdmin) ||
+        roles.contains(AdminRole.supportAdmin);
+    final canOperateDoctors = roles.contains(AdminRole.superAdmin) ||
+        roles.contains(AdminRole.professionalVerifier) ||
+        roles.contains(AdminRole.contentAdmin);
+    return [
+      if (canOperateAppointments) 'appointments-board',
+      if (canOperateDoctors) 'doctors-board',
+    ];
+  }
 }
 
 class _NavigationPanel extends StatelessWidget {
   const _NavigationPanel({
     required this.sections,
+    required this.customIds,
     required this.selectedId,
     required this.onSelected,
   });
 
   final List<ContentSchema> sections;
+  final List<String> customIds;
   final String selectedId;
   final ValueChanged<String> onSelected;
 
@@ -196,6 +220,18 @@ class _NavigationPanel extends StatelessWidget {
                 selected: selectedId == 'dashboard',
                 onSelected: onSelected,
               ),
+              for (final id in customIds)
+                _NavigationItem(
+                  id: id,
+                  title: id == 'appointments-board'
+                      ? 'Appointments board'
+                      : 'Doctors',
+                  icon: id == 'appointments-board'
+                      ? Icons.event_note_outlined
+                      : Icons.medical_services_outlined,
+                  selected: selectedId == id,
+                  onSelected: onSelected,
+                ),
               ...sections.map(
                 (section) => _NavigationItem(
                   id: section.id,

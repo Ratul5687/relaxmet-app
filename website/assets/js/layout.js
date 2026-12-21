@@ -4,6 +4,7 @@ const NAV = [
   ['home', '/', 'navHome'],
   ['inspiration', '/inspiration.html', 'navInspiration'],
   ['knowledge', '/knowledge.html', 'navKnowledge'],
+  ['doctors', '/doctors.html', 'navDoctors'],
   ['resources', '/resources.html', 'navResources'],
   ['media', '/media.html', 'navMedia'],
   ['about', '/about.html', 'navAbout'],
@@ -18,6 +19,7 @@ export function renderLayout(active) {
       <nav class="main-nav" id="main-nav" aria-label="Main">${NAV.map(([id, href, key]) => `<a href="${href}" ${id === active ? 'aria-current="page"' : ''}>${t(key)}</a>`).join('')}</nav>
       <div class="header-actions">
         <a class="icon-button" href="/search.html" aria-label="${t('search')}">⌕ <span class="hide-small">${t('search')}</span></a>
+        <a class="icon-button" href="/account.html" aria-label="${t('navAccount')}">◍ <span class="hide-small">${t('navAccount')}</span></a>
         <button class="icon-button" id="lang-toggle">${t('language')}</button>
         <button class="icon-button nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Menu">☰</button>
       </div>
@@ -38,7 +40,7 @@ export function renderLayout(active) {
         <div><a class="brand" href="/" style="color:#fff"><span class="brand-mark">ম</span><span>মনের বন্ধু</span></a>
           <p style="margin-top:14px;max-width:38ch">${lang === 'bn' ? 'বাংলাদেশের মানুষের জন্য অনুপ্রেরণা, ব্যক্তিগত বিকাশ, শেখার সামগ্রী ও ফ্রি ডিজিটাল রিসোর্সের একটা নির্ভরযোগ্য ঠিকানা।' : 'A trusted Bengali-first destination for inspiration, personal growth, learning material and free digital resources.'}</p></div>
         <div><h3>${lang === 'bn' ? 'কনটেন্ট' : 'Content'}</h3>
-          <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/media.html">${t('navMedia')}</a></div>
+          <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/doctors.html">${t('navDoctors')}</a><a href="/media.html">${t('navMedia')}</a></div>
         <div><h3>${lang === 'bn' ? 'রিসোর্স' : 'Resources'}</h3>
           <a href="/resources.html">${t('navResources')}</a><a href="/search.html">${t('search')}</a><a href="/contact.html">${lang === 'bn' ? 'যোগাযোগ' : 'Contact'}</a></div>
         <div><h3>${lang === 'bn' ? 'প্ল্যাটফর্ম' : 'Platform'}</h3>

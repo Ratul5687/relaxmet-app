@@ -9,6 +9,8 @@ import 'admin_repository.dart';
 import 'admin_shell.dart';
 import 'app_theme.dart';
 import 'auth.dart';
+import 'booking_repository.dart';
+import 'doctor_portal.dart';
 import 'firebase_config.dart';
 import 'login_screen.dart';
 import 'media_service.dart';
@@ -17,6 +19,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AdminAuthGateway? authGateway;
   AdminRepository? repository;
+  BookingRepository? bookingRepository;
   MediaUploader? mediaUploader;
   String? configurationError;
   String? initializationError;
@@ -33,6 +36,7 @@ Future<void> main() async {
       );
       authGateway = await FirebaseAdminAuthGateway.create(firestore: firestore);
       repository = FirebaseAdminRepository(firestore);
+      bookingRepository = FirebaseBookingRepository(firestore);
       mediaUploader = FirebaseMediaUploader(FirebaseStorage.instance);
     } catch (error) {
       initializationError =
@@ -44,6 +48,7 @@ Future<void> main() async {
     AdminApp(
       authGateway: authGateway,
       repository: repository,
+      bookingRepository: bookingRepository,
       mediaUploader: mediaUploader,
       configurationError: configurationError,
       initializationError: initializationError,
@@ -56,6 +61,7 @@ class AdminApp extends StatefulWidget {
     super.key,
     this.authGateway,
     this.repository,
+    this.bookingRepository,
     this.mediaUploader,
     this.mediaPicker,
     this.session,
@@ -65,6 +71,7 @@ class AdminApp extends StatefulWidget {
 
   final AdminAuthGateway? authGateway;
   final AdminRepository? repository;
+  final BookingRepository? bookingRepository;
   final MediaUploader? mediaUploader;
   final MediaPicker? mediaPicker;
   final AdminSession? session;
@@ -105,11 +112,14 @@ class _AdminAppState extends State<AdminApp> {
     );
     final session = _session;
     final repository = widget.repository;
+    final bookingRepository = widget.bookingRepository;
     if (session == null || repository == null) return app;
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AdminSession>.value(value: session),
         Provider<AdminRepository>.value(value: repository),
+        if (bookingRepository != null)
+          Provider<BookingRepository>.value(value: bookingRepository),
         Provider<MediaUploader?>.value(value: widget.mediaUploader),
         Provider<MediaPicker>.value(
           value: widget.mediaPicker ?? FilePickerMediaPicker(),
@@ -158,6 +168,7 @@ class _AuthGate extends StatelessWidget {
       SessionStatus.authenticated => session.mustChangePassword
           ? const ForcePasswordChangeScreen()
           : const AdminShell(),
+      SessionStatus.doctorPortal => const DoctorPortalScreen(),
       SessionStatus.unauthenticated ||
       SessionStatus.authenticating ||
       SessionStatus.accessDenied => const LoginScreen(),

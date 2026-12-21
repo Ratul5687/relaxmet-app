@@ -642,6 +642,9 @@ class FakeAuthGateway implements AdminAuthGateway {
   }
 
   @override
+  Future<bool> hasDoctorProfile(String uid) async => false;
+
+  @override
   Future<void> signIn(String email, String password) async {}
 
   @override

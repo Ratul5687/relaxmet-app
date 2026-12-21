@@ -156,6 +156,7 @@ service cloud.firestore {
         'userId', 'nameBn', 'nameEn', 'specialtyBn', 'specialtyEn',
         'qualificationsBn', 'qualificationsEn', 'bioBn', 'bioEn',
         'photoUrl', 'videoUrl', 'consultationFeeCents', 'currency',
+        'experienceYears', 'consultationMethods',
         'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt',
         'active',
         'reviewedAt', 'auditId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
@@ -179,6 +180,13 @@ service cloud.firestore {
         && data.consultationFeeCents >= 0
         && data.consultationFeeCents <= 100000000
         && requiredString(data.currency, 3)
+        && data.get('experienceYears', 0) is int
+        && data.get('experienceYears', 0) >= 0
+        && data.get('experienceYears', 0) <= 80
+        && data.get('consultationMethods', []) is list
+        && data.get('consultationMethods', []).size() <= 2
+        && data.get('consultationMethods', []).toSet()
+          .hasOnly(['online', 'inPerson'])
         && data.verificationStatus in ['pending', 'verified', 'rejected']
         && data.verified is bool
         && data.isPublic is bool
@@ -688,21 +696,35 @@ service cloud.firestore {
 
     match /availabilitySlots/{slotId} {
       allow read: if resource.data.active == true
+        || isDoctorOf(resource.data.doctorId)
         || hasRole('superAdmin') || hasRole('contentAdmin') || isSupportAdmin();
+
+      // A doctor publishes their own slots. Slots never start out booked.
+      allow create: if isDoctorOf(request.resource.data.doctorId)
+        && validAvailabilitySlot()
+        && request.resource.data.get('bookedAppointmentId', '') == '';
+
       allow create: if (canManageContent() || isSupportAdmin()
           || isDoctorOf(request.resource.data.doctorId))
         && validAvailabilitySlot()
         && validCreate('availabilitySlots', slotId);
-      // A doctor maintains their own slots, including the reservation marker
-      // that an appointment transaction writes in the same commit.
-      allow update: if (canManageContent() || isSupportAdmin() || isDoctorOf(resource.data.doctorId))
+
+      // A doctor may hide a free slot, but a slot already holding an
+      // appointment can never be freed or hidden by the doctor, so a confirmed
+      // booking cannot be silently overwritten.
+      allow update: if isDoctorOf(resource.data.doctorId)
         && validAvailabilitySlot()
-        && (
-          isDoctorOf(resource.data.doctorId)
-            ? request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['active', 'bookedAppointmentId', 'reservedUntil', 'updatedAt', 'updatedBy'])
-            : true
-        )
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'bookedAppointmentId', 'reservedUntil'])
+        && (resource.data.get('bookedAppointmentId', '') == ''
+          || (request.resource.data.get('bookedAppointmentId', '')
+              == resource.data.bookedAppointmentId
+            && request.resource.data.active == resource.data.active))
+        && (request.resource.data.get('bookedAppointmentId', '') == ''
+          || existsAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)));
+
+      allow update: if (canManageContent() || isSupportAdmin())
+        && validAvailabilitySlot()
         && (request.resource.data.get('bookedAppointmentId', '') == ''
           || existsAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)))
         && validUpdate('availabilitySlots', slotId);
@@ -722,7 +744,11 @@ service cloud.firestore {
           == slotId
         && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)).data.doctorId
           == resource.data.doctorId;
-      allow delete: if false;
+
+      // An unbooked slot can be withdrawn; a booked one is retained as history.
+      allow delete: if resource.data.get('bookedAppointmentId', '') == ''
+        && (isDoctorOf(resource.data.doctorId)
+          || canManageContent() || isSupportAdmin());
     }
 
     match /aiConversations/{conversationId} {
@@ -775,7 +801,7 @@ service cloud.firestore {
             && request.resource.data.isPublic == false))
         && validCreate('professionals', professionalId);
       allow update: if isOwner(resource.data.userId)
-        && validProfessionalKeys(request.resource.data)
+        && validProfessional()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'userId', 'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt'
         ]);

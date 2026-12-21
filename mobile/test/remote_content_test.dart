@@ -67,6 +67,7 @@ Map<String, dynamic> audio([String title = 'Remote calm']) => {
 };
 
 Map<String, dynamic> doctor() => {
+  'userId': 'doctor-account',
   'nameBn': 'ডা. পরীক্ষা',
   'nameEn': 'Dr. Verified Example',
   'specialtyBn': 'মনোরোগ',
@@ -435,6 +436,10 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('doctor-slot-doctor-slot-two')));
       await tester.enterText(
+        find.byKey(const Key('doctor-contact-doctor')),
+        '01700000000',
+      );
+      await tester.enterText(
         find.byKey(const Key('doctor-note-doctor')),
         'Evening works best.',
       );
@@ -471,12 +476,18 @@ void main() {
         find.byKey(const Key('doctor-request-success-doctor')),
         findsOneWidget,
       );
-      expect(find.textContaining('not booked or guaranteed'), findsOneWidget);
+      expect(find.textContaining('PAYMENT_PENDING'), findsOneWidget);
       expect(repo.appointmentPayloads.single, {
         'doctorId': 'doctor',
+        'doctorUserId': 'doctor-account',
         'slotId': 'slot-two',
         'scheduledAt': DateTime.utc(2026, 12, 21, 11),
-        'status': 'pending',
+        'status': 'PAYMENT_PENDING',
+        'paymentStatus': 'unpaid',
+        'consultationMethod': 'inPerson',
+        'feeCents': 120050,
+        'currency': 'BDT',
+        'patientContact': '01700000000',
         'patientName': 'Amina Rahman',
         'patientNote': 'Evening works best.',
       });
@@ -560,6 +571,10 @@ void main() {
     await tester.pumpAndSettle();
 
     repo.appointmentError = const AnonymousAuthDisabledException();
+    await tester.enterText(
+      find.byKey(const Key('doctor-contact-doctor')),
+      '01700000000',
+    );
     await tester.tap(find.byKey(const Key('doctor-book-doctor')));
     await tester.pump();
     expect(

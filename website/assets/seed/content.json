@@ -454,5 +454,67 @@
       "demo": true
     }
   ],
+  "professionals": [
+    {
+      "id": "demo-doctor-sharmin",
+      "demo": true,
+      "nameBn": "ডা. শারমিন আক্তার",
+      "nameEn": "Dr. Sharmin Akter",
+      "specialtyBn": "মেডিসিন ও সাধারণ স্বাস্থ্য",
+      "specialtyEn": "Medicine & general health",
+      "qualificationsBn": "MBBS, ফেলোশিপ (ইন্টারনাল মেডিসিন)",
+      "qualificationsEn": "MBBS, Fellowship (Internal Medicine)",
+      "bioBn": "দীর্ঘদিনের অভিজ্ঞতা নিয়ে সাধারণ স্বাস্থ্য সমস্যা, দীর্ঘমেয়াদি রোগ ও জীবনযাপন পরামর্শ দেন।",
+      "bioEn": "Experienced in common health problems, long-term conditions and lifestyle counselling.",
+      "experienceYears": 9,
+      "consultationFeeCents": 50000,
+      "currency": "BDT",
+      "consultationMethods": ["online", "inPerson"],
+      "verificationStatus": "verified",
+      "verified": true,
+      "isPublic": true,
+      "active": true
+    },
+    {
+      "id": "demo-doctor-rahman",
+      "demo": true,
+      "nameBn": "ডা. মাহবুব রহমান",
+      "nameEn": "Dr. Mahbub Rahman",
+      "specialtyBn": "মনোরোগ ও মানসিক স্বাস্থ্য",
+      "specialtyEn": "Psychiatry & mental health",
+      "qualificationsBn": "MBBS, এমসিপিএস (সাইকিয়াট্রি)",
+      "qualificationsEn": "MBBS, MCPS (Psychiatry)",
+      "bioBn": "দুশ্চিন্তা, বিষণ্নতা ও ঘুমের সমস্যায় পরামর্শ ও থেরাপি পরিকল্পনা দেন।",
+      "bioEn": "Provides counselling and therapy planning for anxiety, depression and sleep problems.",
+      "experienceYears": 7,
+      "consultationFeeCents": 80000,
+      "currency": "BDT",
+      "consultationMethods": ["online"],
+      "verificationStatus": "verified",
+      "verified": true,
+      "isPublic": true,
+      "active": true
+    },
+    {
+      "id": "demo-doctor-tasnim",
+      "demo": true,
+      "nameBn": "ডা. তাসনিম জাহান",
+      "nameEn": "Dr. Tasnim Jahan",
+      "specialtyBn": "শিশু স্বাস্থ্য",
+      "specialtyEn": "Pediatric health",
+      "qualificationsBn": "MBBS, ডিসিএইচ",
+      "qualificationsEn": "MBBS, DCH",
+      "bioBn": "শিশুর বাড়ন, পুষ্টি, ভ্যাকসিন ও সাধারণ ছোটখাটো অসুস্থতার পরামর্শ দেন।",
+      "bioEn": "Advises on child growth, nutrition, vaccines and common childhood illnesses.",
+      "experienceYears": 6,
+      "consultationFeeCents": 60000,
+      "currency": "BDT",
+      "consultationMethods": ["inPerson"],
+      "verificationStatus": "verified",
+      "verified": true,
+      "isPublic": true,
+      "active": true
+    }
+  ],
   "videoContent": []
 }

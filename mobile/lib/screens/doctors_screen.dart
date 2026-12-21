@@ -404,6 +404,7 @@ class _DoctorCard extends StatefulWidget {
 
 class _DoctorCardState extends State<_DoctorCard> {
   late final TextEditingController _note;
+  late final TextEditingController _contact;
   String? _selectedSlotId;
   bool _submitting = false;
   bool _requestSent = false;
@@ -413,6 +414,7 @@ class _DoctorCardState extends State<_DoctorCard> {
   void initState() {
     super.initState();
     _note = TextEditingController();
+    _contact = TextEditingController();
     _selectedSlotId = widget.slots.isEmpty ? null : widget.slots.first.id;
   }
 
@@ -428,6 +430,7 @@ class _DoctorCardState extends State<_DoctorCard> {
   @override
   void dispose() {
     _note.dispose();
+    _contact.dispose();
     super.dispose();
   }
 
@@ -467,12 +470,27 @@ class _DoctorCardState extends State<_DoctorCard> {
   Future<void> _submit() async {
     final slot = _selectedSlot;
     final remote = widget.remote;
+    final doctor = widget.doctor;
     if (_submitting || _requestSent || slot == null || remote == null) return;
+    if (!doctor.canBeBooked) {
+      setState(() => _error = StateError('doctor-account-missing'));
+      return;
+    }
+    final contact = _contact.text.trim();
+    if (contact.isEmpty) {
+      setState(() => _error = StateError('contact-required'));
+      return;
+    }
     final state = context.read<AppState>();
     final request = RemoteAppointmentRequest(
-      doctorId: widget.doctor.id,
+      doctorId: doctor.id,
+      doctorUserId: doctor.userId,
       slotId: slot.id,
       scheduledAt: slot.startAt,
+      feeCents: doctor.consultationFeeCents,
+      currency: doctor.currency,
+      consultationMethod: doctor.consultationMethod(),
+      patientContact: contact,
       patientName: state.isGuest ? null : state.displayName,
       patientNote: _note.text,
     );
@@ -638,6 +656,23 @@ class _DoctorCardState extends State<_DoctorCard> {
           if (slots.isNotEmpty) ...[
             const SizedBox(height: 12),
             TextField(
+              key: Key('doctor-contact-${doctor.id}'),
+              controller: _contact,
+              enabled: !_submitting && !_requestSent,
+              keyboardType: TextInputType.phone,
+              maxLength: 160,
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'মোবাইল নম্বর',
+                  'Mobile number',
+                ),
+                helperText: context.tr(
+                  'এই নম্বরে পেমেন্ট ও সময়ের তথ্য জানানো হবে।',
+                  'Payment and time details are shared on this number.',
+                ),
+              ),
+            ),
+            TextField(
               key: Key('doctor-note-${doctor.id}'),
               controller: _note,
               enabled: !_submitting && !_requestSent,
@@ -712,15 +747,33 @@ class _DoctorCardState extends State<_DoctorCard> {
           if (_error case final error?) ...[
             const SizedBox(height: 9),
             Text(
-              error is AnonymousAuthDisabledException
-                  ? context.tr(
-                      'অ্যানোনিমাস সাইন-ইন বন্ধ আছে, তাই অনুরোধ পাঠানো হয়নি। Firebase-এ Anonymous Authentication চালু করুন।',
-                      'Anonymous sign-in is disabled, so the request was not sent. Enable Anonymous Authentication in Firebase.',
-                    )
-                  : context.tr(
-                      'অনুরোধ পাঠানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
-                      'The request could not be sent. Check your connection and try again.',
-                    ),
+              switch (error) {
+                AnonymousAuthDisabledException() => context.tr(
+                  'অ্যানোনিমাস সাইন-ইন বন্ধ আছে, তাই অনুরোধ পাঠানো হয়নি। Firebase-এ Anonymous Authentication চালু করুন।',
+                  'Anonymous sign-in is disabled, so the request was not sent. Enable Anonymous Authentication in Firebase.',
+                ),
+                StateError(message: 'contact-required') => context.tr(
+                  'মোবাইল নম্বর দিয়ে আবার চেষ্টা করুন।',
+                  'Enter your mobile number and try again.',
+                ),
+                StateError(message: 'doctor-account-missing') => context.tr(
+                  'এই ডাক্তারের অ্যাকাউন্ট এখনো সংযুক্ত নয়, তাই বুকিং নেওয়া যাচ্ছে না।',
+                  'This doctor has no linked account yet, so booking is not possible.',
+                ),
+                StateError(message: 'slot-taken') => context.tr(
+                  'এই সময়টি এইমাত্র অন্য একজন নিয়ে নিয়েছেন। অন্য সময় বেছে নিন।',
+                  'That time was just taken. Please choose another slot.',
+                ),
+                StateError(message: 'slot-inactive') ||
+                StateError(message: 'slot-missing') => context.tr(
+                  'এই সময়টি আর উপলব্ধ নেই। তালিকা রিফ্রেশ করুন।',
+                  'That slot is no longer available. Refresh the list.',
+                ),
+                _ => context.tr(
+                  'অনুরোধ পাঠানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+                  'The request could not be sent. Check your connection and try again.',
+                ),
+              },
               key: Key('doctor-request-error-${doctor.id}'),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: AppColors.coral),
@@ -730,8 +783,8 @@ class _DoctorCardState extends State<_DoctorCard> {
             const SizedBox(height: 9),
             Text(
               context.tr(
-                'অনুরোধ পাঠানো হয়েছে এবং অ্যাডমিন নিশ্চিতকরণ পর্যন্ত অপেক্ষমাণ থাকবে। সময়টি এখনো বুক বা নিশ্চিত হয়নি।',
-                'Request sent. It remains pending until an admin confirms it; the slot is not booked or guaranteed yet.',
+                'অনুরোধ পাঠানো হয়েছে: PAYMENT_PENDING। সময়টি ১৫ মিনিটের জন্য সাময়িকভাবে সংরক্ষিত। পেমেন্ট যাচাই করে অ্যাডমিন অনুমোদন দিলে বুকিং নিশ্চিত হবে এবং নোটিফিকেশন পাবেন।',
+                'Request sent as PAYMENT_PENDING. The slot is held for 15 minutes. An admin verifies the payment and approves the booking; only then is it confirmed and you are notified.',
               ),
               key: Key('doctor-request-success-${doctor.id}'),
               style: Theme.of(context).textTheme.bodySmall
@@ -741,8 +794,8 @@ class _DoctorCardState extends State<_DoctorCard> {
           const SizedBox(height: 7),
           Text(
             context.tr(
-              'অনুরোধ পাঠালে সময়টি সংরক্ষিত হয় না। অ্যাডমিন নিশ্চিত না করা পর্যন্ত উপলব্ধতা নিশ্চিত নয়।',
-              'A request does not reserve the slot. Availability is not guaranteed until an admin confirms it.',
+              'অনুরোধের সাথে সময়টি সাময়িকভাবে সংরক্ষিত হয়, তাই একই সময়ে দুইজন বুক করতে পারেন না। পেমেন্ট যাচাই ও অ্যাডমিন অনুমোদনের আগে এটি নিশ্চিত বুকিং নয়।',
+              'A request holds the slot atomically, so two patients cannot book the same time. It is not a confirmed booking until the payment is verified and an admin approves it.',
             ),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(fontSize: 10.5),

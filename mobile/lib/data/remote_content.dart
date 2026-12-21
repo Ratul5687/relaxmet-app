@@ -61,26 +61,45 @@ class RemoteSnapshot {
 class RemoteAppointmentRequest {
   const RemoteAppointmentRequest({
     required this.doctorId,
+    required this.doctorUserId,
     required this.slotId,
     required this.scheduledAt,
+    required this.feeCents,
+    required this.currency,
+    required this.consultationMethod,
+    required this.patientContact,
     this.patientName,
     this.patientNote,
   });
 
   final String doctorId;
+  final String doctorUserId;
   final String slotId;
   final DateTime scheduledAt;
+  final int feeCents;
+  final String currency;
+  final String consultationMethod;
+  final String patientContact;
   final String? patientName;
   final String? patientNote;
 
+  /// Payment is not collected inside the app. The booking is created as
+  /// PAYMENT_PENDING / unpaid and only an admin can confirm the money, so no
+  /// fake payment success is ever written.
   Map<String, dynamic> appointmentFields() {
     final name = patientName?.trim();
     final note = patientNote?.trim();
     return {
       'doctorId': doctorId,
+      'doctorUserId': doctorUserId,
       'slotId': slotId,
       'scheduledAt': scheduledAt,
-      'status': 'pending',
+      'status': 'PAYMENT_PENDING',
+      'paymentStatus': 'unpaid',
+      'consultationMethod': consultationMethod,
+      'feeCents': feeCents,
+      'currency': currency,
+      'patientContact': patientContact.trim(),
       if (name != null && name.isNotEmpty) 'patientName': name,
       if (note != null && note.isNotEmpty) 'patientNote': note,
     };
@@ -103,6 +122,7 @@ abstract interface class RemoteContentRepository {
 class RemoteProfessional {
   const RemoteProfessional({
     required this.id,
+    required this.userId,
     required this.nameBn,
     required this.nameEn,
     required this.specialtyBn,
@@ -115,11 +135,14 @@ class RemoteProfessional {
     required this.videoUrl,
     required this.consultationFeeCents,
     required this.currency,
+    required this.experienceYears,
+    required this.consultationMethods,
     required this.verifiedBy,
     required this.verifiedAt,
   });
 
   final String id;
+  final String userId;
   final String nameBn;
   final String nameEn;
   final String specialtyBn;
@@ -132,8 +155,16 @@ class RemoteProfessional {
   final String? videoUrl;
   final int consultationFeeCents;
   final String currency;
+  final int experienceYears;
+  final List<String> consultationMethods;
   final String verifiedBy;
   final DateTime verifiedAt;
+
+  bool get canBeBooked => userId.isNotEmpty;
+
+  String consultationMethod() => consultationMethods.contains('online')
+      ? 'online'
+      : 'inPerson';
 
   String name(bool bengali) => bengali ? nameBn : nameEn;
   String specialty(bool bengali) => bengali ? specialtyBn : specialtyEn;

@@ -16,6 +16,7 @@ class RemoteParsedCollection {
 
 abstract final class RemoteContentParser {
   static const _professionalFields = [
+    'userId',
     'nameBn',
     'nameEn',
     'specialtyBn',
@@ -28,6 +29,8 @@ abstract final class RemoteContentParser {
     'videoUrl',
     'consultationFeeCents',
     'currency',
+    'experienceYears',
+    'consultationMethods',
     'verificationStatus',
     'verified',
     'isPublic',
@@ -280,6 +283,7 @@ abstract final class RemoteContentParser {
       return null;
     return RemoteProfessional(
       id: id,
+      userId: _text(data, 'userId') ?? '',
       nameBn: nameBn,
       nameEn: nameEn,
       specialtyBn: specialtyBn,
@@ -292,9 +296,19 @@ abstract final class RemoteContentParser {
       videoUrl: _optionalUrl(data, 'videoUrl'),
       consultationFeeCents: fee,
       currency: currency,
+      experienceYears: _int(data, 'experienceYears') ?? 0,
+      consultationMethods: _methods(data['consultationMethods']),
       verifiedBy: verifiedBy,
       verifiedAt: verifiedAt,
     );
+  }
+
+  static List<String> _methods(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<String>()
+        .where((item) => item == 'online' || item == 'inPerson')
+        .toList(growable: false);
   }
 
   static RemoteAvailabilitySlot? _slot(
