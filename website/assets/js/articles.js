@@ -23,6 +23,7 @@ async function renderList(section) {
     <div id="content-status" class="notice warn"></div>
     <div class="filter-bar"><input type="search" id="q" placeholder="${t('searchPlaceholder')}" value="${escapeHtml(state.term)}" aria-label="${t('search')}"></div>
     <div class="chip-row" id="cats"><button data-cat="" aria-pressed="${!state.category}">${t('allCategories')}</button>${categories.map((c) => `<button data-cat="${escapeHtml(c)}" aria-pressed="${c === state.category}">${escapeHtml(c)}</button>`).join('')}</div>
+    <h2 class="visually-hidden">${lang === 'bn' ? 'সব লেখা' : 'All articles'}</h2>
     <div class="grid cols-3" id="results"></div></div></section>`);
   const draw = () => {
     const needle = state.term.trim().toLowerCase();

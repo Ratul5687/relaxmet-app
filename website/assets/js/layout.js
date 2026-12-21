@@ -37,11 +37,11 @@ export function renderLayout(active) {
       <div class="footer-grid">
         <div><a class="brand" href="/" style="color:#fff"><span class="brand-mark">ম</span><span>মনের বন্ধু</span></a>
           <p style="margin-top:14px;max-width:38ch">${lang === 'bn' ? 'বাংলাদেশের মানুষের জন্য অনুপ্রেরণা, ব্যক্তিগত বিকাশ, শেখার সামগ্রী ও ফ্রি ডিজিটাল রিসোর্সের একটা নির্ভরযোগ্য ঠিকানা।' : 'A trusted Bengali-first destination for inspiration, personal growth, learning material and free digital resources.'}</p></div>
-        <div><h4>${lang === 'bn' ? 'কনটেন্ট' : 'Content'}</h4>
+        <div><h3>${lang === 'bn' ? 'কনটেন্ট' : 'Content'}</h3>
           <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/media.html">${t('navMedia')}</a></div>
-        <div><h4>${lang === 'bn' ? 'রিসোর্স' : 'Resources'}</h4>
+        <div><h3>${lang === 'bn' ? 'রিসোর্স' : 'Resources'}</h3>
           <a href="/resources.html">${t('navResources')}</a><a href="/search.html">${t('search')}</a><a href="/contact.html">${lang === 'bn' ? 'যোগাযোগ' : 'Contact'}</a></div>
-        <div><h4>${lang === 'bn' ? 'প্ল্যাটফর্ম' : 'Platform'}</h4>
+        <div><h3>${lang === 'bn' ? 'প্ল্যাটফর্ম' : 'Platform'}</h3>
           <a href="/about.html">${t('navAbout')}</a><a href="/privacy.html">${lang === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy policy'}</a><a href="/terms.html">${lang === 'bn' ? 'ব্যবহারের শর্ত' : 'Terms of use'}</a></div>
       </div>
       <div class="footer-bottom"><span>© ${new Date().getFullYear()} মনের বন্ধু</span><span>${lang === 'bn' ? 'সব রিসোর্স মূল লেখক বা অনুমতিপ্রাপ্ত উৎস থেকে প্রকাশিত।' : 'All resources are original or published with permission.'}</span></div>

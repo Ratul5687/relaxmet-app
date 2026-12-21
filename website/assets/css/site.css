@@ -48,6 +48,19 @@ h1, h2, h3, h4 {
   letter-spacing: -0.01em;
 }
 
+/* Headings that exist for screen-reader structure only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 p { margin: 0 0 1em; }
 
 :focus-visible {
@@ -538,7 +551,7 @@ textarea { min-height: 150px; resize: vertical; }
 }
 
 .footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 32px; }
-.site-footer h4 { color: #fff; font-size: 1.02rem; margin-bottom: 14px; }
+.site-footer h3 { color: #fff; font-size: 1.02rem; margin-bottom: 14px; }
 .site-footer a { display: block; padding: 4px 0; color: #c3d4ce; }
 .site-footer a:hover { color: #fff; }
 .footer-bottom {

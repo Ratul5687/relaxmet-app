@@ -11,6 +11,7 @@ async function renderSearch(initial = '') {
     <div class="section-head"><div><h1>${t('search')}</h1><p>${lang === 'bn' ? 'লেখা, PDF, বই, অডিও ও ভিডিও — সব জায়গায় একসাথে খুঁজুন।' : 'Search articles, PDFs, books, audio and video at once.'}</p></div></div>
     <form id="search-form" class="filter-bar"><input type="search" id="q" name="q" value="${escapeHtml(initial)}" placeholder="${t('searchPlaceholder')}" aria-label="${t('search')}"><button class="button" type="submit">${t('search')}</button></form>
     <div class="chip-row" id="popular"></div>
+    <h2 class="visually-hidden">${lang === 'bn' ? 'অনুসন্ধানের ফলাফল' : 'Search results'}</h2>
     <div id="results"></div></div></section>`);
   const popular = lang === 'bn' ? ['মোটিভেশন', 'পড়াশোনা', 'সময় ব্যবস্থাপনা', 'PDF'] : ['motivation', 'study', 'time management', 'PDF'];
   document.getElementById('popular').innerHTML = popular.map((word) => `<button type="button">${word}</button>`).join('');
@@ -40,6 +41,7 @@ async function renderSearch(initial = '') {
 function renderContact() {
   mount(`<section class="section"><div class="container" style="max-width:720px">
     <h1>${lang === 'bn' ? 'যোগাযোগ করুন' : 'Contact us'}</h1>
+    <h2 class="visually-hidden">${lang === 'bn' ? 'যোগাযোগের ফর্ম' : 'Contact form'}</h2>
     <p style="color:var(--muted)">${lang === 'bn' ? 'মতামত, ভুল সংশোধন, রিসোর্স জমা দেওয়ার অনুরোধ বা সহযোগিতার প্রস্তাব — লিখে পাঠান।' : 'Feedback, corrections, resource submissions or collaboration proposals.'}</p>
     <div id="content-status" class="notice warn"></div>
     <form id="contact-form">

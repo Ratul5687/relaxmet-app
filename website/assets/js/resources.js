@@ -52,6 +52,7 @@ async function renderLibrary() {
         <select id="sort" aria-label="Sort"><option value="newest">${t('sortNewest')}</option><option value="popular" ${state.sort === 'popular' ? 'selected' : ''}>${t('sortPopular')}</option><option value="title" ${state.sort === 'title' ? 'selected' : ''}>${t('sortTitle')}</option></select>
       </div>
       <p id="result-count" style="color:var(--muted)"></p>
+      <h2 class="visually-hidden">${lang === 'bn' ? 'সব রিসোর্স' : 'All resources'}</h2>
       <div class="grid cols-3" id="results"></div>
     </div></section>`);
   const draw = () => {

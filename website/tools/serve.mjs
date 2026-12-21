@@ -24,7 +24,8 @@ createServer((request, response) => {
   if (articleMatch) path = join(root, 'article.html');
   if (url === '/') path = join(root, 'index.html');
   if (!existsSync(path) || statSync(path).isDirectory()) {
-    if (existsSync(join(root, `${path}.html`))) path = `${path}.html`;
+    // Mirror Firebase Hosting's cleanUrls: /resources serves resources.html.
+    if (existsSync(`${path}.html`)) path = `${path}.html`;
     else path = join(root, '404.html');
   }
   response.writeHead(path.endsWith('404.html') && !url.endsWith('404.html') ? 404 : 200, {
