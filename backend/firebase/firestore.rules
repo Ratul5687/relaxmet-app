@@ -60,6 +60,28 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == ownerId;
     }
 
+    // A doctor is identified by owning their `professionals` document. No extra
+    // role document is required, so revoking a doctor is one field change.
+    function doctorProfile(doctorId) {
+      return get(/databases/$(database)/documents/professionals/$(doctorId)).data;
+    }
+
+    function isDoctorOf(doctorId) {
+      return signedIn()
+        && doctorId is string
+        && exists(/databases/$(database)/documents/professionals/$(doctorId))
+        && doctorProfile(doctorId).userId == request.auth.uid;
+    }
+
+    function isBookableDoctor(doctorId) {
+      return doctorId is string
+        && exists(/databases/$(database)/documents/professionals/$(doctorId))
+        && doctorProfile(doctorId).verificationStatus == 'verified'
+        && doctorProfile(doctorId).verified == true
+        && doctorProfile(doctorId).isPublic == true
+        && doctorProfile(doctorId).get('active', true) != false;
+    }
+
     function createsOwnedDocument() {
       return signedIn() && request.resource.data.userId == request.auth.uid;
     }
@@ -135,6 +157,7 @@ service cloud.firestore {
         'qualificationsBn', 'qualificationsEn', 'bioBn', 'bioEn',
         'photoUrl', 'videoUrl', 'consultationFeeCents', 'currency',
         'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt',
+        'active',
         'reviewedAt', 'auditId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
       ]);
     }
@@ -159,6 +182,7 @@ service cloud.firestore {
         && data.verificationStatus in ['pending', 'verified', 'rejected']
         && data.verified is bool
         && data.isPublic is bool
+        && data.get('active', true) is bool
         && ((data.verificationStatus == 'verified' && data.verified == true)
           || (data.verificationStatus in ['pending', 'rejected']
             && data.verified == false
@@ -271,7 +295,8 @@ service cloud.firestore {
         && data.endAt is timestamp
         && data.endAt > data.startAt
         && data.active is bool
-        && optionalString(data.get('bookedAppointmentId', ''), 128);
+        && optionalString(data.get('bookedAppointmentId', ''), 128)
+        && (data.get('reservedUntil', null) == null || data.reservedUntil is timestamp);
     }
 
     function validAppSetting() {
@@ -528,49 +553,175 @@ service cloud.firestore {
       allow update: if isOwner(resource.data.userId) && keepsOwnership();
     }
 
-    match /appointments/{appointmentId} {
-      function ownerEditableFields() {
-        return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'status', 'doctorId', 'professionalId', 'scheduledAt', 'paymentStatus',
-          'paymentTxId', 'price', 'fee', 'verifiedBy', 'verifiedAt'
-        ]);
-      }
+    // Appointment lifecycle. Statuses are server-validated, so a client button
+    // cannot invent a transition. Payment is manual: the patient submits a
+    // transaction reference and an authorised admin verifies it.
+    function validAppointmentStatus(value) {
+      return value in [
+        'PAYMENT_PENDING', 'PAYMENT_RECEIVED', 'PENDING_ADMIN_APPROVAL',
+        'ADMIN_APPROVED', 'DOCTOR_NOTIFIED', 'TIME_PENDING', 'TIME_CONFIRMED',
+        'COMPLETED', 'CANCELLED', 'REFUNDED', 'REJECTED'
+      ];
+    }
 
-      allow read: if isOwner(resource.data.userId) || canManageAppointments();
-      allow create: if createsOwnedDocument()
-        && request.resource.data.keys().hasOnly([
-          'userId', 'doctorId', 'slotId', 'scheduledAt', 'status',
-          'patientName', 'patientContact', 'patientNote', 'createdAt'
+    function adminTransition(previous, next) {
+      return next == previous
+        || (previous == 'PAYMENT_PENDING' && next in ['PAYMENT_RECEIVED', 'CANCELLED'])
+        || (previous == 'PAYMENT_RECEIVED'
+          && next in ['PENDING_ADMIN_APPROVAL', 'ADMIN_APPROVED', 'REJECTED', 'CANCELLED'])
+        || (previous == 'PENDING_ADMIN_APPROVAL' && next in ['ADMIN_APPROVED', 'REJECTED', 'CANCELLED'])
+        || (previous == 'ADMIN_APPROVED' && next in ['DOCTOR_NOTIFIED', 'CANCELLED'])
+        || (previous == 'DOCTOR_NOTIFIED' && next in ['TIME_PENDING', 'TIME_CONFIRMED', 'CANCELLED'])
+        || (previous == 'TIME_PENDING' && next in ['TIME_CONFIRMED', 'CANCELLED'])
+        || (previous == 'TIME_CONFIRMED' && next in ['COMPLETED', 'TIME_PENDING', 'CANCELLED'])
+        || (previous in ['COMPLETED', 'CANCELLED', 'REJECTED'] && next == 'REFUNDED');
+    }
+
+    function doctorTransition(previous, next) {
+      return next == previous
+        || (previous in ['ADMIN_APPROVED', 'DOCTOR_NOTIFIED', 'TIME_PENDING']
+          && next in ['TIME_PENDING', 'TIME_CONFIRMED'])
+        || (previous == 'TIME_CONFIRMED' && next in ['TIME_PENDING', 'CANCELLED']);
+    }
+
+    function patientCancellable(previous) {
+      return previous in [
+        'PAYMENT_PENDING', 'PAYMENT_RECEIVED', 'PENDING_ADMIN_APPROVAL',
+        'ADMIN_APPROVED', 'DOCTOR_NOTIFIED', 'TIME_PENDING', 'TIME_CONFIRMED'
+      ];
+    }
+
+    // A slot counts as reserved only when the same atomic write marks it with
+    // this appointment id, which is what makes double booking impossible.
+    function slotReservedForAppointment(slotId, appointmentId) {
+      let path = /databases/$(database)/documents/availabilitySlots/$(slotId);
+      return slotId is string
+        && slotId.size() > 0
+        && existsAfter(path)
+        && getAfter(path).data.bookedAppointmentId == appointmentId;
+    }
+
+    function validAppointmentCreate() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'userId', 'doctorId', 'doctorUserId', 'slotId', 'scheduledAt', 'status',
+          'patientName', 'patientContact', 'patientNote', 'consultationMethod',
+          'feeCents', 'currency', 'paymentStatus', 'paymentReference',
+          'paymentSubmittedAt', 'createdAt', 'createdBy'
         ])
-        && request.resource.data.status == 'pending'
-        && requiredString(request.resource.data.doctorId, 128)
-        && request.resource.data.scheduledAt is timestamp;
+        && data.userId == request.auth.uid
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time
+        && isBookableDoctor(data.doctorId)
+        && requiredString(data.doctorUserId, 128)
+        && data.doctorUserId == doctorProfile(data.doctorId).userId
+        && data.scheduledAt is timestamp
+        && requiredString(data.patientName, 120)
+        && requiredString(data.patientContact, 160)
+        && optionalString(data.get('patientNote', ''), 1000)
+        && data.consultationMethod in ['online', 'inPerson']
+        && data.feeCents is int
+        && data.feeCents >= 0
+        && requiredString(data.currency, 3)
+        && validAppointmentStatus(data.status)
+        && data.status in ['PAYMENT_PENDING', 'PAYMENT_RECEIVED']
+        && data.paymentStatus in ['unpaid', 'submitted']
+        && optionalString(data.get('paymentReference', ''), 120);
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isOwner(resource.data.userId)
+        || (signedIn() && resource.data.doctorUserId == request.auth.uid)
+        || canManageAppointments();
+
+      allow create: if signedIn()
+        && validAppointmentCreate()
+        && (request.resource.data.get('slotId', '') == ''
+          || slotReservedForAppointment(request.resource.data.slotId, appointmentId));
+
+      // The patient may only submit a payment reference or cancel.
       allow update: if isOwner(resource.data.userId)
-        && keepsOwnership()
-        && ownerEditableFields();
-      allow update: if canManageAppointments()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'scheduledAt', 'meetingUrl', 'adminNote', 'paymentStatus',
-          'auditId', 'updatedAt', 'updatedBy'
+          'status', 'paymentStatus', 'paymentReference', 'paymentSubmittedAt'
         ])
-        && request.resource.data.status in [
-          'pending', 'confirmed', 'completed', 'cancelled', 'rejected', 'rescheduled'
-        ]
+        && (
+          (request.resource.data.status == 'PAYMENT_RECEIVED'
+            && resource.data.status == 'PAYMENT_PENDING'
+            && request.resource.data.paymentStatus == 'submitted'
+            && requiredString(request.resource.data.paymentReference, 120))
+          || (request.resource.data.status == 'CANCELLED'
+            && patientCancellable(resource.data.status)
+            && request.resource.data.paymentStatus == resource.data.paymentStatus)
+        );
+
+      // The assigned doctor moves the consultation time and may cancel.
+      allow update: if signedIn()
+        && resource.data.doctorUserId == request.auth.uid
+        && doctorTransition(resource.data.status, request.resource.data.status)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'scheduledAt', 'meetingUrl', 'doctorNote', 'history',
+          'timeConfirmedAt', 'updatedAt', 'updatedBy'
+        ])
         && request.resource.data.scheduledAt is timestamp
         && validUrl(request.resource.data.get('meetingUrl', null))
+        && optionalString(request.resource.data.get('doctorNote', ''), 1000)
+        && request.resource.data.get('history', []) is list
+        && request.resource.data.get('history', []).size() <= 40
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      allow update: if canManageAppointments()
+        && adminTransition(resource.data.status, request.resource.data.status)
+        && validAppointmentStatus(request.resource.data.status)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'scheduledAt', 'meetingUrl', 'adminNote', 'paymentStatus',
+          'approvedBy', 'approvedAt', 'rejectionReason', 'history',
+          'refundReference', 'auditId', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.scheduledAt is timestamp
+        && validUrl(request.resource.data.get('meetingUrl', null))
+        && optionalString(request.resource.data.get('rejectionReason', ''), 500)
         && validWrite('appointments', appointmentId);
-      allow delete: if isOwner(resource.data.userId);
+
+      allow delete: if false;
     }
 
     match /availabilitySlots/{slotId} {
       allow read: if resource.data.active == true
         || hasRole('superAdmin') || hasRole('contentAdmin') || isSupportAdmin();
-      allow create: if (canManageContent() || isSupportAdmin())
+      allow create: if (canManageContent() || isSupportAdmin()
+          || isDoctorOf(request.resource.data.doctorId))
         && validAvailabilitySlot()
         && validCreate('availabilitySlots', slotId);
-      allow update: if (canManageContent() || isSupportAdmin())
+      // A doctor maintains their own slots, including the reservation marker
+      // that an appointment transaction writes in the same commit.
+      allow update: if (canManageContent() || isSupportAdmin() || isDoctorOf(resource.data.doctorId))
         && validAvailabilitySlot()
+        && (
+          isDoctorOf(resource.data.doctorId)
+            ? request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['active', 'bookedAppointmentId', 'reservedUntil', 'updatedAt', 'updatedBy'])
+            : true
+        )
+        && (request.resource.data.get('bookedAppointmentId', '') == ''
+          || existsAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)))
         && validUpdate('availabilitySlots', slotId);
+
+      // A patient may reserve a free slot, but only together with their own
+      // appointment that points at the same slot. This is the atomic handshake
+      // that stops two patients from taking one slot.
+      allow update: if signedIn()
+        && resource.data.get('bookedAppointmentId', '') == ''
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['bookedAppointmentId', 'reservedUntil'])
+        && requiredString(request.resource.data.bookedAppointmentId, 128)
+        && slotReservedForAppointment(slotId, request.resource.data.bookedAppointmentId)
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)).data.userId
+          == request.auth.uid
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)).data.slotId
+          == slotId
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.bookedAppointmentId)).data.doctorId
+          == resource.data.doctorId;
       allow delete: if false;
     }
 
@@ -707,6 +858,45 @@ service cloud.firestore {
       allow update: if canManageContent() && validNotification()
         && validUpdate('notificationSends', sendId);
       allow delete: if false;
+    }
+
+    // In-app notification centre. One document per recipient per event; the
+    // recipient may only flip `read`. Senders must be a party to the booking:
+    // the patient, the assigned doctor, or an authorised admin.
+    function validInboxNotification() {
+      let data = request.resource.data;
+      return requiredString(data.userId, 128)
+        && requiredString(data.titleBn, 160)
+        && optionalString(data.get('titleEn', ''), 160)
+        && requiredString(data.bodyBn, 1000)
+        && optionalString(data.get('bodyEn', ''), 1000)
+        && optionalString(data.get('type', ''), 60)
+        && optionalString(data.get('appointmentId', ''), 128)
+        && data.read is bool
+        && data.createdAt == request.time;
+    }
+
+    function isAppointmentParty(appointmentId) {
+      let path = /databases/$(database)/documents/appointments/$(appointmentId);
+      return appointmentId is string
+        && appointmentId.size() > 0
+        && exists(path)
+        && (get(path).data.userId == request.auth.uid
+          || get(path).data.doctorUserId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAnyAdmin());
+      allow create: if signedIn()
+        && validInboxNotification()
+        && (request.resource.data.userId == request.auth.uid
+          || isAnyAdmin()
+          || isAppointmentParty(request.resource.data.get('appointmentId', '')));
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read is bool;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
     match /medicines/{medicineId} {
