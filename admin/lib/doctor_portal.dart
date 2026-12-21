@@ -10,6 +10,7 @@ import 'app_theme.dart';
 import 'appointments_page.dart' show formatAdminDateTime, formatMoney;
 import 'auth.dart';
 import 'booking_repository.dart';
+import 'brand.dart';
 
 class DoctorPortalScreen extends StatefulWidget {
   const DoctorPortalScreen({super.key});
@@ -36,6 +37,10 @@ class _DoctorPortalScreenState extends State<DoctorPortalScreen> {
         return Scaffold(
           key: const Key('doctor-portal'),
           appBar: AppBar(
+            leading: const Padding(
+              padding: EdgeInsets.all(8),
+              child: RelaxMetMark(size: 36),
+            ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -46,7 +51,7 @@ class _DoctorPortalScreenState extends State<DoctorPortalScreen> {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const Text(
-                  'ডাক্তার পোর্টাল · শুধু আপনার তথ্য',
+                  'RelaxMet · ডাক্তার পোর্টাল · শুধু আপনার তথ্য',
                   style: TextStyle(fontSize: 10, color: AdminColors.muted),
                 ),
               ],

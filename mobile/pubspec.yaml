@@ -1,5 +1,5 @@
 name: monerbondhu_wellness
-description: A private, local-first Bengali emotional wellness companion.
+description: RelaxMet — a private, local-first Bengali wellness companion.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -33,3 +33,4 @@ flutter:
   assets:
     - assets/audio/
     - assets/images/
+    - assets/brand/

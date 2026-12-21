@@ -34,12 +34,12 @@ function makePdf(title, lines) {
 }
 
 const files = {
-  'study-planner.pdf': ['Weekly Study Planner (Demo)', ['Moner Bondhu - original demo resource.', 'Day / Subject / Goal / Done', '1. Monday', '2. Tuesday', '3. Wednesday', '4. Thursday', '5. Friday', '6. Saturday', '7. Sunday: weekly review (10 minutes)']],
+  'study-planner.pdf': ['Weekly Study Planner (Demo)', ['RelaxMet - original demo resource.', 'Day / Subject / Goal / Done', '1. Monday', '2. Tuesday', '3. Wednesday', '4. Thursday', '5. Friday', '6. Saturday', '7. Sunday: weekly review (10 minutes)']],
   'focus-checklist.pdf': ['Focused Study Checklist (Demo)', ['1. Phone in another room', '2. One clear goal written down', '3. 25 minute timer', '4. Single subject only', '5. 5 minute break', '6. Recall in your own words', '7. Note what was difficult', '8. Plan the next session', '9. Drink water', '10. Sleep on time']],
   'goal-worksheet.pdf': ['Goal Setting Worksheet (Demo)', ['My goal:', 'Why it matters:', 'Deadline:', 'First step (this week):', 'Second step:', 'Third step:', 'Obstacle and my plan:', 'Who can support me:']],
   'habit-tracker.pdf': ['30 Day Habit Tracker (Demo)', ['Habit:', 'Start date:', 'Days 1-10:  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]', 'Days 11-20: [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]', 'Days 21-30: [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]', 'Missed a day? Restart the next day.']],
-  'morning-checklist.pdf': ['Morning Routine Checklist (Demo)', ['Moner Bondhu - original demo resource.', 'Step 1 (5 min): water, daylight, stretching  [ ]', 'Step 2 (5 min): slow breathing or gratitude  [ ]', 'Step 3 (5 min): write one main goal  [ ]', 'Step 4 (5 min): take the first tiny step  [ ]', 'Today my one main goal is:', 'First tiny step:', 'Missed a day? Restart tomorrow. Consistency means returning.']],
-  'weekly-review.pdf': ['Weekly Review Worksheet (Demo)', ['Moner Bondhu - original demo resource.', 'Week ending:', 'Three things I learned:', '1.', '2.', '3.', 'Progress I am proud of:', 'Biggest obstacle and what I will change:', 'Rest and self-care next week:', 'One goal for next week:', 'First step on Monday:']],
+  'morning-checklist.pdf': ['Morning Routine Checklist (Demo)', ['RelaxMet - original demo resource.', 'Step 1 (5 min): water, daylight, stretching  [ ]', 'Step 2 (5 min): slow breathing or gratitude  [ ]', 'Step 3 (5 min): write one main goal  [ ]', 'Step 4 (5 min): take the first tiny step  [ ]', 'Today my one main goal is:', 'First tiny step:', 'Missed a day? Restart tomorrow. Consistency means returning.']],
+  'weekly-review.pdf': ['Weekly Review Worksheet (Demo)', ['RelaxMet - original demo resource.', 'Week ending:', 'Three things I learned:', '1.', '2.', '3.', 'Progress I am proud of:', 'Biggest obstacle and what I will change:', 'Rest and self-care next week:', 'One goal for next week:', 'First step on Monday:']],
 };
 
 for (const [name, [title, lines]] of Object.entries(files)) {

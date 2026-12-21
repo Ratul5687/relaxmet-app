@@ -55,7 +55,7 @@ async function renderDetail() {
   const body = pick(article, 'body').split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
   const all = await fetchCollection('articles', { published: true });
   const related = all.filter((a) => a.id !== article.id && (a.category === article.category || a.section === article.section)).slice(0, 3);
-  document.title = `${pick(article, 'title')} — মনের বন্ধু`;
+  document.title = `${pick(article, 'title')} — RelaxMet`;
   document.querySelector('meta[name="description"]')?.setAttribute('content', pick(article, 'excerpt'));
   mount(`<section class="article-hero"><div class="container article-layout">
       <span class="chip">${escapeHtml(article.category || '')}</span>

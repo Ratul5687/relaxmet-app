@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'app_theme.dart';
 import 'auth.dart';
+import 'brand.dart';
 import 'appointments_page.dart';
 import 'content_page.dart';
 import 'content_schema.dart';
@@ -66,7 +67,7 @@ class _AdminShellState extends State<AdminShell> {
                   ),
                 ),
                 const Text(
-                  'মনের বন্ধু · Firebase অ্যাডমিন',
+                  'RelaxMet · Firebase অ্যাডমিন',
                   style: TextStyle(fontSize: 10, color: AdminColors.muted),
                 ),
               ],
@@ -185,15 +186,11 @@ class _NavigationPanel extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
           child: Row(
             children: [
-              Icon(
-                Icons.health_and_safety_outlined,
-                color: AdminColors.cyan,
-                size: 30,
-              ),
+              RelaxMetMark(size: 38),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Admin console',
+                  'RelaxMet Admin',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),

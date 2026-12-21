@@ -220,7 +220,7 @@ export async function requestBrowserNotifications() {
 export function showBrowserNotification(notification) {
   if (!browserNotificationsAvailable() || Notification.permission !== 'granted') return false;
   try {
-    new Notification(notification.titleBn || 'মনের বন্ধু', {
+    new Notification(notification.titleBn || 'RelaxMet', {
       body: notification.bodyBn || '',
       tag: notification.id,
     });

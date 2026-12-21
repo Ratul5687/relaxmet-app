@@ -1,5 +1,5 @@
 name: monerbondhu_admin
-description: "Moner Bondhu Firebase administration console."
+description: "RelaxMet Firebase administration, doctor and appointment console."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -23,3 +23,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/

@@ -13,15 +13,10 @@ class BrandMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.06),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: onDark
-              ? const [Colors.white, AppColors.cyan]
-              : const [AppColors.cyanDark, AppColors.lavender],
-        ),
+        color: Colors.white,
         border: Border.all(
           color: Colors.white.withValues(alpha: onDark ? 0.55 : 0.25),
           width: 1.4,
@@ -34,10 +29,10 @@ class BrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        Icons.spa_rounded,
-        color: onDark ? AppColors.midnight : Colors.white,
-        size: size * 0.58,
+      child: Image.asset(
+        'assets/brand/relaxmet-mark.png',
+        fit: BoxFit.contain,
+        semanticLabel: 'RelaxMet',
       ),
     );
   }
@@ -62,7 +57,7 @@ class BrandName extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'মনের বন্ধু',
+              'RelaxMet',
               style: TextStyle(
                 color: color,
                 fontSize: compact ? 18 : 22,
@@ -72,12 +67,12 @@ class BrandName extends StatelessWidget {
             ),
             if (!compact)
               Text(
-                'MONER BONDHU',
+                'Relax • Heal • Grow • Live Better',
                 style: TextStyle(
                   color: onDark ? AppColors.cyan : AppColors.cyanDark,
                   fontSize: 9.5,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.8,
+                  letterSpacing: 0.4,
                 ),
               ),
           ],

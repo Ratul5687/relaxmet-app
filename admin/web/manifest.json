@@ -1,11 +1,11 @@
 {
-    "name": "Moner Bondhu Admin",
-    "short_name": "MB Admin",
+    "name": "RelaxMet Admin",
+    "short_name": "RelaxMet",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#050F20",
     "theme_color": "#08182E",
-    "description": "Moner Bondhu Firebase administration console.",
+    "description": "RelaxMet administration, doctor and appointment console.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

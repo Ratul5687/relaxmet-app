@@ -1,6 +1,6 @@
-# monerbondhu_wellness
+# RelaxMet
 
-A new Flutter project.
+The RelaxMet personal wellness, learning and doctor appointment application. The Dart package and Android application IDs remain unchanged so Firebase and existing installations stay compatible.
 
 ## Getting Started
 

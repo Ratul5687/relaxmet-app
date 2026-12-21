@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'app_theme.dart';
 import 'auth.dart';
+import 'brand.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -52,14 +53,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.health_and_safety_outlined,
-                            color: AdminColors.cyan,
-                            size: 42,
-                          ),
+                          const Center(child: RelaxMetMark(size: 72)),
                           const SizedBox(height: 12),
                           const Text(
-                            'মনের বন্ধু · অ্যাডমিন',
+                            'RelaxMet Admin',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 24,

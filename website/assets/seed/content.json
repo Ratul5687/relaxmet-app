@@ -322,13 +322,13 @@
       "fileUrl": "/assets/files/study-planner.pdf",
       "fileName": "study-planner.pdf",
       "language": "en",
-      "authorSource": "মনের বন্ধু (ডেমো)",
+      "authorSource": "RelaxMet (ডেমো)",
       "downloads": 0,
       "published": true,
       "featured": true,
       "premium": false,
       "demo": true,
-      "fileSizeBytes": 1051
+      "fileSizeBytes": 1047
     },
     {
       "id": "demo-focus-checklist",
@@ -341,7 +341,7 @@
       "fileUrl": "/assets/files/focus-checklist.pdf",
       "fileName": "focus-checklist.pdf",
       "language": "en",
-      "authorSource": "মনের বন্ধু (ডেমো)",
+      "authorSource": "RelaxMet (ডেমো)",
       "downloads": 0,
       "published": true,
       "featured": false,
@@ -360,7 +360,7 @@
       "fileUrl": "/assets/files/goal-worksheet.pdf",
       "fileName": "goal-worksheet.pdf",
       "language": "en",
-      "authorSource": "মনের বন্ধু (ডেমো)",
+      "authorSource": "RelaxMet (ডেমো)",
       "downloads": 0,
       "published": true,
       "featured": false,
@@ -379,7 +379,7 @@
       "fileUrl": "/assets/files/habit-tracker.pdf",
       "fileName": "habit-tracker.pdf",
       "language": "en",
-      "authorSource": "মনের বন্ধু (ডেমো)",
+      "authorSource": "RelaxMet (ডেমো)",
       "downloads": 0,
       "published": true,
       "featured": true,
@@ -398,13 +398,13 @@
       "fileUrl": "/assets/files/morning-checklist.pdf",
       "fileName": "morning-checklist.pdf",
       "language": "bn",
-      "authorSource": "মনের বন্ধু",
+      "authorSource": "RelaxMet",
       "downloads": 0,
       "published": true,
       "featured": false,
       "premium": false,
       "demo": true,
-      "fileSizeBytes": 1175
+      "fileSizeBytes": 1171
     },
     {
       "id": "demo-weekly-review",
@@ -417,13 +417,13 @@
       "fileUrl": "/assets/files/weekly-review.pdf",
       "fileName": "weekly-review.pdf",
       "language": "bn",
-      "authorSource": "মনের বন্ধু",
+      "authorSource": "RelaxMet",
       "downloads": 0,
       "published": true,
       "featured": false,
       "premium": false,
       "demo": true,
-      "fileSizeBytes": 1171
+      "fileSizeBytes": 1167
     }
   ],
   "audioContent": [
@@ -469,7 +469,10 @@
       "experienceYears": 9,
       "consultationFeeCents": 50000,
       "currency": "BDT",
-      "consultationMethods": ["online", "inPerson"],
+      "consultationMethods": [
+        "online",
+        "inPerson"
+      ],
       "verificationStatus": "verified",
       "verified": true,
       "isPublic": true,
@@ -489,7 +492,9 @@
       "experienceYears": 7,
       "consultationFeeCents": 80000,
       "currency": "BDT",
-      "consultationMethods": ["online"],
+      "consultationMethods": [
+        "online"
+      ],
       "verificationStatus": "verified",
       "verified": true,
       "isPublic": true,
@@ -509,7 +514,9 @@
       "experienceYears": 6,
       "consultationFeeCents": 60000,
       "currency": "BDT",
-      "consultationMethods": ["inPerson"],
+      "consultationMethods": [
+        "inPerson"
+      ],
       "verificationStatus": "verified",
       "verified": true,
       "isPublic": true,

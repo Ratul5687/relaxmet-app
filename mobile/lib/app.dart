@@ -91,7 +91,7 @@ class _MonerBondhuAppState extends State<MonerBondhuApp> {
       child: Consumer<AppState>(
         builder: (context, state, _) => MaterialApp(
           onGenerateTitle: (context) =>
-              context.trRead('মনের বন্ধু', 'Moner Bondhu'),
+              'RelaxMet',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           locale: Locale(state.language),
@@ -157,7 +157,7 @@ class SplashScreen extends StatelessWidget {
                   const BrandMark(onDark: true, size: 96),
                   const SizedBox(height: 22),
                   Text(
-                    'মনের বন্ধু',
+                    'RelaxMet',
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                       color: Colors.white,
                       fontSize: 36,
@@ -166,12 +166,13 @@ class SplashScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   const Text(
-                    'MONER BONDHU',
+                    'Relax • Heal • Grow • Live Better',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.cyan,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 3.2,
+                      letterSpacing: 0.5,
                     ),
                   ),
                   const SizedBox(height: 12),

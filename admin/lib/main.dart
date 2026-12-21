@@ -10,6 +10,7 @@ import 'admin_shell.dart';
 import 'app_theme.dart';
 import 'auth.dart';
 import 'booking_repository.dart';
+import 'brand.dart';
 import 'doctor_portal.dart';
 import 'firebase_config.dart';
 import 'login_screen.dart';
@@ -105,7 +106,7 @@ class _AdminAppState extends State<AdminApp> {
   @override
   Widget build(BuildContext context) {
     final app = MaterialApp(
-      title: 'মনের বন্ধু · অ্যাডমিন',
+      title: 'RelaxMet Admin',
       debugShowCheckedModeBanner: false,
       theme: buildAdminTheme(),
       home: _buildHome(),
@@ -190,6 +191,8 @@ class _LoadingScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const RelaxMetMark(size: 72),
+              const SizedBox(height: 18),
               const CircularProgressIndicator(color: AdminColors.cyan),
               const SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
@@ -228,12 +231,17 @@ class ConfigurationErrorScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.settings_suggest_outlined,
-                      size: 42,
-                      color: AdminColors.amber,
-                    ),
+                    const Center(child: RelaxMetMark(size: 72)),
                     const SizedBox(height: 14),
+                    const Text(
+                      'RelaxMet Admin',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       title,
                       textAlign: TextAlign.center,

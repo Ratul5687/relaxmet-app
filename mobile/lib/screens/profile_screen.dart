@@ -180,8 +180,8 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.tr(
-              'মনের বন্ধু · সংস্করণ ০.১ (উন্নয়নাধীন)',
-              'Moner Bondhu · Version 0.1 (in development)',
+              'RelaxMet · সংস্করণ ০.১ (উন্নয়নাধীন)',
+              'RelaxMet · Version 0.1 (in development)',
             ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,

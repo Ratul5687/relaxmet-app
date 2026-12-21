@@ -15,7 +15,7 @@ export function renderLayout(active) {
   if (header) {
     header.innerHTML = `<a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header"><div class="container header-inner">
-      <a class="brand" href="/"><span class="brand-mark">ম</span><span>মনের বন্ধু<small>${t('tagline')}</small></span></a>
+      <a class="brand" href="/"><img class="brand-mark" src="/assets/brand/relaxmet-mark.png" alt="" width="40" height="40"><span>RelaxMet<small>${t('tagline')}</small></span></a>
       <nav class="main-nav" id="main-nav" aria-label="Main">${NAV.map(([id, href, key]) => `<a href="${href}" ${id === active ? 'aria-current="page"' : ''}>${t(key)}</a>`).join('')}</nav>
       <div class="header-actions">
         <a class="icon-button" href="/search.html" aria-label="${t('search')}">⌕ <span class="hide-small">${t('search')}</span></a>
@@ -37,7 +37,7 @@ export function renderLayout(active) {
   if (footer) {
     footer.innerHTML = `<footer class="site-footer"><div class="container">
       <div class="footer-grid">
-        <div><a class="brand" href="/" style="color:#fff"><span class="brand-mark">ম</span><span>মনের বন্ধু</span></a>
+        <div><a class="brand" href="/" style="color:#fff"><img class="brand-mark" src="/assets/brand/relaxmet-mark.png" alt="" width="40" height="40"><span>RelaxMet</span></a>
           <p style="margin-top:14px;max-width:38ch">${lang === 'bn' ? 'বাংলাদেশের মানুষের জন্য অনুপ্রেরণা, ব্যক্তিগত বিকাশ, শেখার সামগ্রী ও ফ্রি ডিজিটাল রিসোর্সের একটা নির্ভরযোগ্য ঠিকানা।' : 'A trusted Bengali-first destination for inspiration, personal growth, learning material and free digital resources.'}</p></div>
         <div><h3>${lang === 'bn' ? 'কনটেন্ট' : 'Content'}</h3>
           <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/doctors.html">${t('navDoctors')}</a><a href="/media.html">${t('navMedia')}</a></div>
@@ -46,7 +46,7 @@ export function renderLayout(active) {
         <div><h3>${lang === 'bn' ? 'প্ল্যাটফর্ম' : 'Platform'}</h3>
           <a href="/about.html">${t('navAbout')}</a><a href="/privacy.html">${lang === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy policy'}</a><a href="/terms.html">${lang === 'bn' ? 'ব্যবহারের শর্ত' : 'Terms of use'}</a></div>
       </div>
-      <div class="footer-bottom"><span>© ${new Date().getFullYear()} মনের বন্ধু</span><span>${lang === 'bn' ? 'সব রিসোর্স মূল লেখক বা অনুমতিপ্রাপ্ত উৎস থেকে প্রকাশিত।' : 'All resources are original or published with permission.'}</span></div>
+      <div class="footer-bottom"><span>© ${new Date().getFullYear()} RelaxMet</span><span>${lang === 'bn' ? 'সব রিসোর্স মূল লেখক বা অনুমতিপ্রাপ্ত উৎস থেকে প্রকাশিত।' : 'All resources are original or published with permission.'}</span></div>
     </div></footer>`;
   }
 }

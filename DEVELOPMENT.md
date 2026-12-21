@@ -1,4 +1,4 @@
-# মনের বন্ধু — Development Status
+# RelaxMet — Development Status
 
 Last updated: 2026-12-21
 

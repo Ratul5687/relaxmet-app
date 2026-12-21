@@ -1,4 +1,4 @@
-/* মনের বন্ধু — public website design system (Bengali-first, no build step) */
+/* RelaxMet — public website design system (Bengali-first, no build step) */
 :root {
   --bg: #f7f6f2;
   --surface: #ffffff;
@@ -118,12 +118,11 @@ p { margin: 0 0 1em; }
 .brand-mark {
   width: 40px;
   height: 40px;
-  border-radius: 13px;
-  background: linear-gradient(140deg, var(--brand), var(--brand-strong));
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 1.15rem;
+  border-radius: 12px;
+  background: #fff;
+  object-fit: contain;
+  padding: 2px;
+  box-shadow: var(--shadow-sm);
   flex: none;
 }
 

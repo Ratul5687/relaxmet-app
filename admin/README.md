@@ -1,6 +1,6 @@
-# monerbondhu_admin
+# RelaxMet Admin
 
-A new Flutter project.
+The RelaxMet Firebase administration, doctor and appointment console. The Dart package name remains `monerbondhu_admin` so existing imports and builds stay compatible.
 
 ## Getting Started
 

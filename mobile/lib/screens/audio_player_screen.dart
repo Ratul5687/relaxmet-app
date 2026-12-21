@@ -203,7 +203,7 @@ class AudioPlayerScreen extends StatelessWidget {
                           const SizedBox(height: 7),
                           Text(
                             track.demo
-                                ? 'MONER BONDHU ORIGINAL · DEMO'
+                                ? 'RelaxMet ORIGINAL · DEMO'
                                 : context.tr(
                                     'প্রকাশিত অডিও',
                                     'PUBLISHED AUDIO',

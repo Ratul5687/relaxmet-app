@@ -6,9 +6,9 @@ import { downloadResource } from './resources.js';
 import { initAppSections } from './app-release.js';
 
 const QUOTES = [
-  { bn: 'যে মানুষ নিজের ওপর বিশ্বাস রাখে, সে-ই একদিন অন্যের অনুপ্রেরণা হয়ে ওঠে।', en: 'The person who believes in themselves becomes someone else’s inspiration.', authorBn: 'মনের বন্ধু', authorEn: 'Moner Bondhu' },
-  { bn: 'ছোট ছোট অভ্যাসই একদিন বড় পরিবর্তনের ভিত্তি তৈরি করে।', en: 'Small daily habits build the foundation of big change.', authorBn: 'মনের বন্ধু', authorEn: 'Moner Bondhu' },
-  { bn: 'ব্যর্থতা থামার নাম নয়, শেখার আরেকটা ধাপ।', en: 'Failure is not the end; it is another step of learning.', authorBn: 'মনের বন্ধু', authorEn: 'Moner Bondhu' },
+  { bn: 'যে মানুষ নিজের ওপর বিশ্বাস রাখে, সে-ই একদিন অন্যের অনুপ্রেরণা হয়ে ওঠে।', en: 'The person who believes in themselves becomes someone else’s inspiration.', authorBn: 'RelaxMet', authorEn: 'RelaxMet' },
+  { bn: 'ছোট ছোট অভ্যাসই একদিন বড় পরিবর্তনের ভিত্তি তৈরি করে।', en: 'Small daily habits build the foundation of big change.', authorBn: 'RelaxMet', authorEn: 'RelaxMet' },
+  { bn: 'ব্যর্থতা থামার নাম নয়, শেখার আরেকটা ধাপ।', en: 'Failure is not the end; it is another step of learning.', authorBn: 'RelaxMet', authorEn: 'RelaxMet' },
 ];
 
 function section(title, subtitle, link, linkLabel, inner) {
