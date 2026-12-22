@@ -45,19 +45,9 @@ jobs:
           cp -r website/. backend/firebase/website/
           rm -rf backend/firebase/website/tools
 
-      # Copies the newest APK published by the "Build Android APK" workflow into
-      # the public site, so /assets/downloads/relaxmet.apk always serves the
-      # latest installable build. Skipped quietly when no release exists yet.
-      - name: Attach latest APK to the public download folder
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p backend/firebase/website/assets/downloads
-          gh release download relaxmet-apk --repo "$GITHUB_REPOSITORY" \
-            --pattern 'app-release.apk' --dir "$RUNNER_TEMP/apk" --clobber
-          cp "$RUNNER_TEMP/apk/app-release.apk" backend/firebase/website/assets/downloads/relaxmet.apk
-          ls -lh backend/firebase/website/assets/downloads/
+      # NOTE: the APK is intentionally NOT copied into Hosting. The Spark plan
+      # rejects executable files ("Executable files are forbidden on the Spark
+      # billing plan"), so the release APK stays a GitHub release asset instead.
 
       - uses: subosito/flutter-action@v2
         with:
