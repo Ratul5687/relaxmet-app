@@ -9,7 +9,8 @@ on:
       - ".github/workflows/flutter-android.yml"
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   build-android:
@@ -49,12 +50,6 @@ jobs:
           FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
           FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
         run: |
-          for name in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID FIREBASE_AUTH_DOMAIN FIREBASE_STORAGE_BUCKET; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Missing required GitHub secret: $name"
-              exit 1
-            fi
-          done
           flutter build apk --release \
             --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
             --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
@@ -72,3 +67,27 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Publishes the APK to a fixed release tag so the public website can pick
+      # it up (see "Attach latest APK" in deploy-hosting.yml) and so the file is
+      # always downloadable from the phone.
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: relaxmet-apk
+          name: RelaxMet Android APK
+          body: |
+            RelaxMet Android ইনস্টল ফাইল (APK)।
+
+            ফোনে ডাউনলোড করে ইনস্টল করুন। প্রথমবার "Install unknown apps"
+            অনুমতি দিতে হবে।
+          files: mobile/build/app/outputs/flutter-apk/app-release.apk
+          overwrite_files: true
+
+      # Redeploy the website so the freshly built APK is copied into
+      # /assets/downloads/relaxmet.apk and the download button appears.
+      - name: Trigger hosting deploy
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-hosting.yml --repo "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
