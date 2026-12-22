@@ -35,6 +35,20 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      # Some plugins still pin compileSdk 34 while Flutter's current AndroidX
+      # plugins declare minCompileSdk 36, which aborts the release AAR check.
+      # Aligning the plugin modules is safe because a higher compileSdk never
+      # changes runtime behaviour.
+      - name: Align plugin compileSdk with the Android toolchain
+        run: |
+          files=$(grep -rlE "compileSdk(Version)? 34" "$HOME/.pub-cache/hosted/pub.dev" --include=build.gradle --include=build.gradle.kts || true)
+          if [ -n "$files" ]; then
+            echo "$files" | xargs sed -i -E 's/compileSdk(Version)? 34/compileSdk\1 36/g'
+            echo "Patched modules:"; echo "$files"
+          else
+            echo "No plugin needed a compileSdk bump."
+          fi
+
       - name: Static analysis
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
