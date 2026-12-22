@@ -306,7 +306,7 @@ void main() {
     );
     final audioController = AudioController.preview();
     await tester.pumpWidget(
-      MonerBondhuApp(
+      RelaxMetApp(
         state: await signedIn(),
         audio: audioController,
         remote: remote,
@@ -343,7 +343,7 @@ void main() {
       repository: repo,
     );
     await tester.pumpWidget(
-      MonerBondhuApp(state: await signedIn(), remote: remote),
+      RelaxMetApp(state: await signedIn(), remote: remote),
     );
     repo.streams[RemoteCollections.audioContent]!.addError(
       StateError('offline'),
@@ -380,7 +380,7 @@ void main() {
         clock: () => DateTime.utc(2026, 12, 20),
       );
       await tester.pumpWidget(
-        MonerBondhuApp(state: await signedIn(), remote: remote),
+        RelaxMetApp(state: await signedIn(), remote: remote),
       );
       repo.emit(RemoteCollections.professionals, [
         RemoteDocument('doctor', doctor()),
@@ -549,7 +549,7 @@ void main() {
       clock: () => DateTime.utc(2026, 12, 20),
     );
     await tester.pumpWidget(
-      MonerBondhuApp(state: await signedIn(), remote: remote),
+      RelaxMetApp(state: await signedIn(), remote: remote),
     );
     for (final collection in RemoteCollections.all) {
       repo.emit(collection, []);

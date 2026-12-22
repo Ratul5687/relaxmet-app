@@ -108,12 +108,12 @@ abstract final class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.card.withValues(alpha: 0.92),
+        color: AppColors.card.withValues(alpha: 0.94),
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: AppColors.line),
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: AppColors.line.withValues(alpha: 0.75)),
         ),
       ),
       listTileTheme: const ListTileThemeData(
@@ -192,14 +192,17 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 74,
+        height: 76,
         elevation: 0,
-        backgroundColor: AppColors.navy.withValues(alpha: 0.98),
-        indicatorColor: AppColors.cyan.withValues(alpha: 0.16),
+        backgroundColor: Colors.transparent,
+        indicatorColor: AppColors.cyan.withValues(alpha: 0.14),
+        indicatorShape: const StadiumBorder(),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontSize: 10.5,
+            letterSpacing: 0.1,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w800
                 : FontWeight.w500,
@@ -210,7 +213,7 @@ abstract final class AppTheme {
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 23,
+            size: states.contains(WidgetState.selected) ? 24 : 22,
             color: states.contains(WidgetState.selected)
                 ? AppColors.cyan
                 : AppColors.muted,
@@ -246,6 +249,15 @@ abstract final class AppTheme {
         color: AppColors.cyan,
         linearTrackColor: AppColors.line,
         circularTrackColor: AppColors.line,
+      ),
+      sliderTheme: SliderThemeData(
+        trackHeight: 4,
+        activeTrackColor: AppColors.cyan,
+        inactiveTrackColor: AppColors.line,
+        thumbColor: AppColors.cyan,
+        overlayColor: AppColors.cyan.withValues(alpha: 0.14),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.cardBright,

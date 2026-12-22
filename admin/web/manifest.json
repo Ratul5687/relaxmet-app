@@ -1,6 +1,6 @@
 {
     "name": "RelaxMet Admin",
-    "short_name": "RelaxMet",
+    "short_name": "RelaxMet Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#050F20",

@@ -27,7 +27,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final state = await signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('tab-saved')));
     await tester.pumpAndSettle();
@@ -51,7 +51,7 @@ void main() {
     await wellness.record(boxBreathing);
 
     await tester.pumpWidget(
-      MonerBondhuApp(state: state, audio: audio, wellness: wellness),
+      RelaxMetApp(state: state, audio: audio, wellness: wellness),
     );
     await tester.tap(find.byKey(const Key('tab-saved')));
     await tester.pumpAndSettle();

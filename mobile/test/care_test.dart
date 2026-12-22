@@ -64,7 +64,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final state = await signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('home-doctors-tile')));
     await tester.pumpAndSettle();
@@ -86,7 +86,7 @@ void main() {
     final state = await signedInState();
     final pharmacy = PharmacyController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, pharmacy: pharmacy));
+    await tester.pumpWidget(RelaxMetApp(state: state, pharmacy: pharmacy));
 
     await tester.tap(find.byKey(const Key('home-pharmacy-tile')));
     await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final state = await signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();

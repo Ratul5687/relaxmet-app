@@ -278,14 +278,33 @@ class _CategoryTile extends StatelessWidget {
           width: 76,
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
           decoration: BoxDecoration(
-            color: selected
-                ? color.withValues(alpha: 0.2)
-                : AppColors.card.withValues(alpha: 0.82),
+            gradient: selected
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      color.withValues(alpha: 0.28),
+                      color.withValues(alpha: 0.1),
+                    ],
+                  )
+                : null,
+            color: selected ? null : AppColors.card.withValues(alpha: 0.82),
             borderRadius: BorderRadius.circular(19),
             border: Border.all(
-              color: selected ? color : AppColors.line,
-              width: selected ? 1.5 : 1,
+              color: selected
+                  ? color.withValues(alpha: 0.85)
+                  : AppColors.line.withValues(alpha: 0.75),
+              width: selected ? 1.3 : 1,
             ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             children: [
@@ -403,11 +422,22 @@ class _FeaturedCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: AppColors.cyan,
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF8AF0F4), AppColors.cyan],
+                    ),
                     shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.cyan.withValues(alpha: 0.3),
+                        blurRadius: 18,
+                        offset: const Offset(0, 7),
+                      ),
+                    ],
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,
@@ -444,10 +474,16 @@ class _TrackTile extends StatelessWidget {
     final isCurrent = controller.current?.id == track.id;
     final isPlaying = isCurrent && controller.isPlaying;
     return Material(
-      color: AppColors.card.withValues(alpha: 0.9),
+      color: isCurrent
+          ? AppColors.cyan.withValues(alpha: 0.1)
+          : AppColors.card.withValues(alpha: 0.9),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(21),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(
+          color: isCurrent
+              ? AppColors.cyan.withValues(alpha: 0.42)
+              : AppColors.line.withValues(alpha: 0.72),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -540,9 +576,24 @@ class _TrackTile extends StatelessWidget {
                           onTap();
                         }
                       },
-                icon: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppColors.cyan,
+                icon: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF8AF0F4), AppColors.cyan],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.cyan.withValues(alpha: 0.2),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
                   child: isCurrent && controller.isLoading
                       ? const SizedBox(
                           width: 18,

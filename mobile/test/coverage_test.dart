@@ -101,7 +101,7 @@ void main() {
     testWidgets('settings screen switch updates the app state', (tester) async {
       _sizePhone(tester);
       final state = await _signedIn();
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('tab-profile')));
@@ -225,7 +225,7 @@ void main() {
       final pharmacy = PharmacyController.preview();
       await pharmacy.initialize();
       await pharmacy.clearCart();
-      await tester.pumpWidget(MonerBondhuApp(state: state, pharmacy: pharmacy));
+      await tester.pumpWidget(RelaxMetApp(state: state, pharmacy: pharmacy));
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
@@ -262,7 +262,7 @@ void main() {
     testWidgets('language screen continues to onboarding', (tester) async {
       _sizePhone(tester);
       final state = AppState.preview(store: MemoryStore());
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('language-title')), findsOneWidget);
@@ -282,7 +282,7 @@ void main() {
       _sizePhone(tester);
       final state = AppState.preview(store: MemoryStore());
       await state.setLanguage('en', markSelected: true);
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Skip for now'));
@@ -296,7 +296,7 @@ void main() {
     testWidgets('switching language updates visible copy', (tester) async {
       _sizePhone(tester);
       final state = await _signedIn(language: 'bn');
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('মনের কথা'), findsWidgets);
@@ -317,7 +317,7 @@ void main() {
       _sizePhone(tester);
       final handle = tester.ensureSemantics();
       final state = await _signedIn();
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp('Open profile')), findsOneWidget);
@@ -333,7 +333,7 @@ void main() {
       final state = await _signedIn();
       final audio = AudioController.preview();
       await audio.select(demoAudioCatalog.first);
-      await tester.pumpWidget(MonerBondhuApp(state: state, audio: audio));
+      await tester.pumpWidget(RelaxMetApp(state: state, audio: audio));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('mini-player-toggle')), findsOneWidget);
@@ -346,7 +346,7 @@ void main() {
     ) async {
       _sizePhone(tester);
       final state = await _signedIn();
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tab-audio')));
       await tester.pumpAndSettle();
@@ -431,7 +431,7 @@ void main() {
       final audio = AudioController.preview();
       await audio.toggleFavorite(demoAudioCatalog.first);
 
-      await tester.pumpWidget(MonerBondhuApp(state: state, audio: audio));
+      await tester.pumpWidget(RelaxMetApp(state: state, audio: audio));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tab-saved')));
       await tester.pumpAndSettle();
@@ -450,7 +450,7 @@ void main() {
     ) async {
       _sizePhone(tester);
       final state = await _signedIn();
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('tab-profile')));
@@ -491,7 +491,7 @@ void main() {
     ) async {
       _sizePhone(tester);
       final state = await _signedIn();
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(

@@ -20,8 +20,8 @@ import 'screens/onboarding_screen.dart';
 import 'widgets/app_ui.dart';
 import 'widgets/brand.dart';
 
-class MonerBondhuApp extends StatefulWidget {
-  const MonerBondhuApp({
+class RelaxMetApp extends StatefulWidget {
+  const RelaxMetApp({
     super.key,
     required this.state,
     this.moods,
@@ -41,10 +41,10 @@ class MonerBondhuApp extends StatefulWidget {
   final RemoteContentController? remote;
 
   @override
-  State<MonerBondhuApp> createState() => _MonerBondhuAppState();
+  State<RelaxMetApp> createState() => _RelaxMetAppState();
 }
 
-class _MonerBondhuAppState extends State<MonerBondhuApp> {
+class _RelaxMetAppState extends State<RelaxMetApp> {
   late final MoodController _moods = widget.moods ?? MoodController.preview();
   late final AudioController _audio = widget.audio ?? AudioController.preview();
   late final CompanionController _companion =

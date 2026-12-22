@@ -109,7 +109,7 @@ void main() {
     );
     final moods = MoodController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, moods: moods));
+    await tester.pumpWidget(RelaxMetApp(state: state, moods: moods));
     await tester.tap(find.byKey(const Key('tab-mood')));
     await tester.pumpAndSettle();
 

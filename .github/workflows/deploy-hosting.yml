@@ -1,4 +1,5 @@
-# Deploys website + admin to Firebase Hosting on every push to main.
+# Deploys the public website and admin/doctor portal to the existing Firebase
+# Hosting targets, matching the verified TALIMET Firebase Hosting model.
 #
 # One-time repository setup (never commit these values):
 #   Secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU = service-account JSON with
@@ -15,6 +16,12 @@ name: Deploy Firebase Hosting
 on:
   push:
     branches: [main]
+    paths:
+      - "website/**"
+      - "admin/**"
+      - "backend/firebase/firebase.json"
+      - "backend/firebase/.firebaserc"
+      - ".github/workflows/deploy-hosting.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,7 +37,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Regenerate static pages and hosting payload
+      - name: Regenerate static pages and public Hosting payload
         run: |
           node website/tools/generate-pages.mjs
           node website/tools/generate-demo-files.mjs
@@ -63,7 +70,7 @@ jobs:
       - name: Materialize Google credentials outside the repository checkout
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
 
-      - name: Deploy website and admin hosting targets
+      - name: Deploy website and admin Hosting targets
         working-directory: backend/firebase
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json

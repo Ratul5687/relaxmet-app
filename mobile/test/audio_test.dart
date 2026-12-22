@@ -207,7 +207,7 @@ void main() {
     );
     final audio = AudioController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, audio: audio));
+    await tester.pumpWidget(RelaxMetApp(state: state, audio: audio));
     await tester.tap(find.byKey(const Key('tab-audio')));
     await tester.pumpAndSettle();
 

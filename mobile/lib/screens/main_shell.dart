@@ -45,9 +45,24 @@ class _MainShellState extends State<MainShell> {
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
             child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.navy,
-                border: Border(top: BorderSide(color: AppColors.line)),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0C1F37), AppColors.navy],
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: AppColors.cyan.withValues(alpha: 0.18),
+                  ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF020A18).withValues(alpha: 0.42),
+                    blurRadius: 24,
+                    offset: const Offset(0, -8),
+                  ),
+                ],
               ),
               child: NavigationBar(
                 selectedIndex: _index,

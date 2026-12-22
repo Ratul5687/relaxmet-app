@@ -13,27 +13,41 @@
 # Local credentials and signing files
 **/.env
 **/.env.*
+!**/.env.example
 **/key.properties
 **/*.jks
 **/*.keystore
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.key
+**/local.properties
+**/google-services.json
+**/GoogleService-Info.plist
 **/service-account*.json
 **/service_account*.json
+**/firebase-service-account*.json
+**/*firebase-adminsdk*.json
 
 # Node and Cloud Functions
 **/node_modules/
+**/.firebase/
 **/*.log
 
 # OS files
 .DS_Store
 Thumbs.db
 
-# Local backups and test captures (large binaries, kept on disk only)
-backups/*.zip
-backups/**/*.zip
+# Local backups and test captures (kept on disk only)
+backups/
 .screenshots/
+demo/
+relaxmet-github-*.png
 *.apk
+*.aab
 
 # Generated Firebase Hosting copy of website/ (scripts/sync-website-hosting.ps1)
 backend/firebase/website/
 backend/firebase/public/
 backend/firebase/admin/
+.trae-html-share-packages/

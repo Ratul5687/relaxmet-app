@@ -30,6 +30,11 @@ class AppAmbientBackground extends StatelessWidget {
             bottom: 80,
             child: _AmbientGlow(color: AppColors.lavender, size: 400),
           ),
+          const Positioned(
+            left: -140,
+            bottom: -160,
+            child: _AmbientGlow(color: Color(0xFF2DD4BF), size: 340),
+          ),
           child,
         ],
       ),
@@ -89,19 +94,42 @@ class GlassPanel extends StatelessWidget {
               : null,
           gradient: gradient,
           borderRadius: borderRadius,
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.8)),
+          border: Border.all(color: AppColors.line.withValues(alpha: 0.62)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.16),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
+              color: const Color(0xFF020A18).withValues(alpha: 0.28),
+              blurRadius: 28,
+              offset: const Offset(0, 14),
             ),
           ],
         ),
         child: InkWell(
           onTap: onTap,
           borderRadius: borderRadius,
-          child: Padding(padding: padding, child: child),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.07),
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: 0.02),
+                        ],
+                        stops: const [0, 0.55, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(padding: padding, child: child),
+            ],
+          ),
         ),
       ),
     );
@@ -143,13 +171,18 @@ class GradientButton extends StatelessWidget {
               ),
         color: onPressed == null ? AppColors.line : null,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(
+            alpha: onPressed == null ? 0.04 : 0.18,
+          ),
+        ),
         boxShadow: onPressed == null
             ? null
             : [
                 BoxShadow(
-                  color: AppColors.cyan.withValues(alpha: 0.2),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
+                  color: AppColors.cyan.withValues(alpha: 0.24),
+                  blurRadius: 26,
+                  offset: const Offset(0, 12),
                 ),
               ],
       ),
@@ -174,6 +207,19 @@ class SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
+        Container(
+          width: 4,
+          height: 18,
+          margin: const EdgeInsets.only(right: 10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [AppColors.cyan, AppColors.lavender],
+            ),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
         Expanded(
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),

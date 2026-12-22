@@ -8,7 +8,7 @@ void main() {
     tester,
   ) async {
     final state = AppState.preview();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     expect(find.byKey(const Key('language-title')), findsOneWidget);
     await tester.tap(find.byKey(const Key('language-en')));
@@ -34,7 +34,7 @@ void main() {
     final state = AppState.preview();
     await state.setLanguage('en', markSelected: true);
     await state.completeOnboarding();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.enterText(find.byKey(const Key('auth-name')), 'Amina Rahman');
     await tester.enterText(
@@ -68,7 +68,7 @@ void main() {
     final state = AppState.preview();
     await state.setLanguage('en', markSelected: true);
     await state.completeOnboarding();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.ensureVisible(find.byKey(const Key('guest-entry')));
     await tester.pump();

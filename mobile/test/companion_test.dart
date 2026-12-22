@@ -156,7 +156,7 @@ void main() {
     final state = await signedInState();
     final companion = CompanionController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, companion: companion));
+    await tester.pumpWidget(RelaxMetApp(state: state, companion: companion));
     await tester.tap(find.byKey(const Key('home-companion-card')));
     await tester.pumpAndSettle();
 
@@ -184,7 +184,7 @@ void main() {
     final state = await signedInState();
     final companion = CompanionController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, companion: companion));
+    await tester.pumpWidget(RelaxMetApp(state: state, companion: companion));
     await tester.tap(find.byKey(const Key('home-companion-card')));
     await tester.pumpAndSettle();
 

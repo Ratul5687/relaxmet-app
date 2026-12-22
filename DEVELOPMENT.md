@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-21
 
+## TALIMET-verified target architecture (2026-12-21)
+
+Public deployment inspection verifies that TALIMET uses Firebase Hosting and a Vite-built React SPA in project `talimet-bd`, live Cloud Firestore reads, an email/password login UI backed by the Firebase Auth SDK, a Firebase Storage upload integration for payment proofs, and FCM browser/mobile notification integration. Its notification admin calls the Cloudflare Worker `talimet-notify.ewasaolie.workers.dev` and queues Firestore notification documents for Worker delivery. No Cloudflare Pages deployment, custom domain, Firebase Cloud Functions endpoint, or public GitHub workflow was verified. Those items, the account plan, DNS records, Worker source/secrets, and scheduled triggers remain unverified without authorized account access.
+
+RelaxMet therefore keeps its existing Firebase Hosting `website` target as the public host, matching TALIMET rather than introducing Cloudflare Pages. The separate admin/doctor portal and mobile web Hosting targets remain unchanged. RelaxMet continues to use its independent `monerbondhu-wellness` project, database, users, and credentials; no TALIMET data or configuration is copied. The earlier local Pages-only build files were removed before any commit or deployment.
+
+FCM cannot be marked replicated yet: RelaxMet currently has Firestore/browser notifications but no device-token registration or push service worker, and its callable Function records notification requests only. A RelaxMet-owned Worker must be implemented and inspected separately rather than pointing any client at TALIMET's Worker. Storage remains uninitialized; current Firebase rules require Blaze for a new default bucket, so no billing change is made. Live account inspection remains blocked by expired Firebase CLI credentials and the absence of an authorized Cloudflare CLI session.
+
 ## Doctor booking platform (2026-12-21)
 Status vocabulary used below: **verified** = exercised by tests or a live check from this machine; **implemented** = code complete but not provable here; **demo only** = example data, not a real record; **blocked** = cannot run from this machine.
 
@@ -16,9 +24,9 @@ Status vocabulary used below: **verified** = exercised by tests or a live check 
 ## Content, SEO and CI (2026-12-21)
 - Added four original Bengali articles (morning routine, fear of judgement, note-making, five-minute breathing) with English bodies, and two original PDF resources (morning checklist, weekly review) plus four categories. Live seed now carries 10 articles, 6 resources and 9 categories; the new PDFs return `200 application/pdf`.
 - Article pages render from the seed and set a per-article canonical URL and `og:url`; `sitemap.xml` now lists the 10 article URLs beside the 11 static pages (21 total), all in clean-URL form. `robots.txt` keeps `/assets/seed/` out of crawlers.
-- `.github/workflows/deploy-hosting.yml` rebuilds the static pages, the demo PDFs and the Flutter admin bundle, then deploys `hosting:website,hosting:admin`. It needs the repository secrets listed at the top of that file; nothing is stored in the repo.
+- `.github/workflows/deploy-hosting.yml` rebuilds the public static pages, demo PDFs and Flutter admin bundle, then deploys the existing `hosting:website,hosting:admin` targets. This is RelaxMet's existing GitHub Actions workflow, not a claimed copy of TALIMET's unverified private workflow. Required repository secrets are listed at the top of the file.
 - Local checkpoint commits exist (`6f378fa`, `320c72d`) on `main`; the repository has **no remote yet**, so nothing was pushed and the workflow has not run.
-- `.gitignore` now excludes `backups/**/*.zip`, `.screenshots/` and `*.apk` so the 121 MB of local archives stay off git history.
+- `.gitignore` now excludes all of `backups/`, `.screenshots/`, APK/AAB files and local credential formats. Older local Git history still contains tracked backup JSON/rules snapshots; publish through a clean orphan branch as instructed in the final handoff, never with `git push --all` or `--tags`.
 - Accessibility and cache pass: list pages carry a screen-reader-only `h2` before the card grid, the footer uses `h3` instead of jumping to `h4`, and heading order is now 1→2→3 on every page. Hosting now sends `Cache-Control: no-cache` for HTML, clean URLs and `/assets/**` (assets revalidate with ETags), while `/assets/files/**` keeps a one-day cache. Before this, `assets/**` was cached for an hour, so a fresh deploy could look broken in returning browsers. `website/tools/serve.mjs` had a real bug — it re-joined an already absolute path, so clean URLs always 404'd locally; it now mirrors Firebase `cleanUrls`.
 - Verifying the live DOM in the existing browser session was inconclusive because it still holds pre-fix cached assets; the deployed files were verified over HTTP instead.
 
@@ -181,7 +189,7 @@ flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test
 ```
 
-The APK path requires the local Android SDK/JDK, which were removed to recover disk space. Use the GitHub Actions workflow instead: push the repo, run **Build Android APK**, and download the `monerbondhu-apk` artifact.
+The APK path requires the local Android SDK/JDK, which were removed to recover disk space. Use the GitHub Actions workflow instead: push the repo, run **Build Android APK**, and download the `relaxmet-apk` artifact.
 
 ## Safety boundaries
 

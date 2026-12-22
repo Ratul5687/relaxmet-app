@@ -1,5 +1,5 @@
 {
-  "name": "monsathi-security-functions",
+  "name": "relaxmet-security-functions",
   "version": "0.1.0",
   "private": true,
   "main": "lib/index.js",
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore,storage --project demo-monerbondhu \"node --test test/security-rules.test.js\""
+    "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore,storage --project demo-relaxmet \"node --test test/security-rules.test.js\""
   },
   "dependencies": {
     "firebase-admin": "^14.7.0",

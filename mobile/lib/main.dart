@@ -31,7 +31,7 @@ Future<void> main() async {
         )
       : RemoteContentController.disabled();
   runApp(
-    MonerBondhuApp(
+    RelaxMetApp(
       state: state,
       moods: moods,
       audio: audio,

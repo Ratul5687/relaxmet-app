@@ -155,7 +155,7 @@ void main() {
     final state = await signedInState();
     final wellness = WellnessController.preview();
 
-    await tester.pumpWidget(MonerBondhuApp(state: state, wellness: wellness));
+    await tester.pumpWidget(RelaxMetApp(state: state, wellness: wellness));
     await tester.tap(find.byKey(const Key('home-wellness-card')));
     await tester.pumpAndSettle();
 

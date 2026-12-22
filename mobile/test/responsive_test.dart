@@ -56,7 +56,7 @@ void main() {
       ]) {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
-        await tester.pumpWidget(MonerBondhuApp(state: state));
+        await tester.pumpWidget(RelaxMetApp(state: state));
         await tester.pumpAndSettle();
         _expectNoException(tester, 'Home at $size');
 
@@ -77,7 +77,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final state = await _signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
     await tester.pumpAndSettle();
 
     await _openFromHome(tester, const Key('home-companion-card'));
@@ -189,7 +189,7 @@ void main() {
         logicalSize.width * density,
         logicalSize.height * density,
       );
-      await tester.pumpWidget(MonerBondhuApp(state: state));
+      await tester.pumpWidget(RelaxMetApp(state: state));
       await tester.pumpAndSettle();
       _expectNoException(tester, 'Bengali Home at $logicalSize, $density×');
 
@@ -212,7 +212,7 @@ void main() {
     addTearDown(tester.view.resetViewInsets);
     final state = await _signedInState();
     final companion = CompanionController.preview();
-    await tester.pumpWidget(MonerBondhuApp(state: state, companion: companion));
+    await tester.pumpWidget(RelaxMetApp(state: state, companion: companion));
     await tester.pumpAndSettle();
     await _openFromHome(tester, const Key('home-companion-card'));
 
@@ -242,7 +242,7 @@ void main() {
     final state = AppState.preview();
     await state.setLanguage('en', markSelected: true);
     await state.completeOnboarding();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('auth-name')));

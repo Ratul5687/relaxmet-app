@@ -91,7 +91,7 @@ void main() {
     tester,
   ) async {
     final state = await signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
 
   testWidgets('sign out returns to the authentication screen', (tester) async {
     final state = await signedInState();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
     await state.setLanguage('en', markSelected: true);
     await state.completeOnboarding();
     await state.continueAsGuest();
-    await tester.pumpWidget(MonerBondhuApp(state: state));
+    await tester.pumpWidget(RelaxMetApp(state: state));
 
     await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();

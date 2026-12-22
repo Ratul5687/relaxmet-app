@@ -1,4 +1,5 @@
-# Copies the public website source into the Firebase Hosting directory.
+# Copies the public website source into the existing Firebase Hosting target.
+# This matches the verified TALIMET public-hosting model.
 # Firebase requires the hosting root to live inside backend/firebase.
 # Usage: powershell -File scripts/sync-website-hosting.ps1
 $ErrorActionPreference = 'Stop'
@@ -13,4 +14,4 @@ Remove-Item (Join-Path $destination 'tools') -Recurse -Force -ErrorAction Silent
 
 Write-Output "Website hosting payload ready at $destination"
 Write-Output 'Preview locally: node website/tools/serve.mjs 8788'
-Write-Output 'Deploy (after creating the site and approval): firebase deploy --project monerbondhu-wellness --only hosting:website'
+Write-Output 'Deploy after approval: firebase deploy --project monerbondhu-wellness --only hosting:website'
