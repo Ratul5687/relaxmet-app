@@ -7,25 +7,12 @@ let releases = [];
 
 const validApk = (url) => typeof url === 'string' && /^https:\/\/\S+$/.test(url);
 
-// The Android APK is published to this path by CI (build → release → hosting
-// deploy). We probe it first so the download button never points at a missing
-// file, and so the site works without any admin-published release document.
-const DIRECT_APK = '/assets/downloads/relaxmet.apk';
-let directApk = null;
-
-async function directApkReady() {
-  if (directApk !== null) return directApk;
-  try {
-    const response = await fetch(DIRECT_APK, { method: 'HEAD', cache: 'no-store' });
-    directApk = response.ok;
-  } catch {
-    directApk = false;
-  }
-  return directApk;
-}
+// Firebase Hosting's Spark plan refuses to serve executable files, so the
+// canonical download link is the APK attached to the GitHub release.
+const DIRECT_APK = 'https://github.com/Ratul5687/relaxmet-app/releases/download/relaxmet-apk/app-release.apk';
 
 function downloadButton() {
-  return `<div class="resource-actions"><a class="button" href="${DIRECT_APK}" download>${lang === 'bn' ? 'APK ডাউনলোড করুন' : 'Download APK'}</a></div>`;
+  return `<div class="resource-actions"><a class="button" href="${DIRECT_APK}" target="_blank" rel="noopener">${lang === 'bn' ? 'APK ডাউনলোড করুন' : 'Download APK'}</a></div>`;
 }
 
 function renderCountdown() {
@@ -60,23 +47,19 @@ function releaseRow(release) {
   </div>`;
 }
 
-async function renderReleases() {
+function renderReleases() {
   const host = document.getElementById('app-releases');
   if (!host) return;
-  const downloadable = await directApkReady();
   const sorted = [...releases].sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
   const latest = sorted.find((release) => release.isLatest) || sorted[0];
   if (!latest) {
-    host.innerHTML = downloadable
-      ? `<div class="card"><div class="card-body">
-          <span class="chip">${lang === 'bn' ? 'অ্যান্ড্রয়েড অ্যাপ' : 'Android app'}</span>
-          <h3 style="font-size:1.6rem">RelaxMet APK</h3>
-          <div class="meta"><span>Android 6.0+</span><span>${lang === 'bn' ? 'ইনস্টল ফাইল' : 'Installer file'}</span></div>
-          <p>${lang === 'bn' ? 'ফোনে ডাউনলোড করে সরাসরি ইনস্টল করুন। প্রথমবার "Install unknown apps" অনুমতি দিতে হবে।' : 'Download on your phone and install it directly. Allow "install unknown apps" the first time.'}</p>
-          ${downloadButton()}
-        </div></div>`
-      : `<div class="empty-state"><h3>${lang === 'bn' ? 'এখনো কোনো APK প্রকাশিত হয়নি' : 'No APK has been published yet'}</h3>
-      <p>${lang === 'bn' ? 'অ্যাপ প্রস্তুত হলে অ্যাডমিন প্যানেল থেকে রিলিজ যুক্ত হবে এবং ডাউনলোড বাটন এখানে দেখা যাবে।' : 'Releases published from the admin panel will appear here with a download button.'}</p></div>`;
+    host.innerHTML = `<div class="card"><div class="card-body">
+        <span class="chip">${lang === 'bn' ? 'অ্যান্ড্রয়েড অ্যাপ' : 'Android app'}</span>
+        <h3 style="font-size:1.6rem">RelaxMet APK</h3>
+        <div class="meta"><span>Android 6.0+</span><span>${lang === 'bn' ? 'ইনস্টল ফাইল' : 'Installer file'}</span></div>
+        <p>${lang === 'bn' ? 'ফোনে ডাউনলোড করে সরাসরি ইনস্টল করুন। প্রথমবার "Install unknown apps" অনুমতি দিতে হবে।' : 'Download on your phone and install it directly. Allow "install unknown apps" the first time.'}</p>
+        ${downloadButton()}
+      </div></div>`;
     return;
   }
   const apk = validApk(latest.apkUrl);
@@ -86,8 +69,7 @@ async function renderReleases() {
       <div class="meta"><span>${dateLabel(latest.releaseDate)}</span>${latest.fileSizeBytes ? `<span>${bytes(latest.fileSizeBytes)}</span>` : ''}<span>Android APK</span></div>
       <p>${escapeHtml(pick(latest, 'notes'))}</p>
       ${apk ? `<div class="resource-actions"><a class="button" href="${escapeHtml(latest.apkUrl)}" target="_blank" rel="noopener">${lang === 'bn' ? 'APK ডাউনলোড করুন' : 'Download APK'}</a></div>`
-        : downloadable ? downloadButton()
-        : `<span class="notice warn" style="margin:0">${lang === 'bn' ? 'এই সংস্করণের APK ফাইল এখনো যুক্ত হয়নি।' : 'The APK file for this version is not attached yet.'}</span>`}
+        : downloadButton()}
     </div></div>
     ${sorted.length > 1 ? `<h3 style="margin-top:28px">${lang === 'bn' ? 'আগের রিলিজ' : 'Previous releases'}</h3>${sorted.filter((r) => r.id !== latest.id).map(releaseRow).join('')}` : ''}`;
 }
