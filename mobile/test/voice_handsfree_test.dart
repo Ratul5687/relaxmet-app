@@ -1,10 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:monerbondhu_wellness/data/ai_companion_service.dart';
 import 'package:monerbondhu_wellness/data/voice_call_controller.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
 class _FakeGateway implements AiCompanionGateway {
   String? lastMode;
@@ -35,10 +31,7 @@ class _FakeGateway implements AiCompanionGateway {
     sendCalls++;
     lastMode = mode;
     lastConversationId = conversationId;
-    return AiCompanionReply(
-      reply: reply,
-      conversationId: 'conv-voice-1',
-    );
+    return AiCompanionReply(reply: reply, conversationId: 'conv-voice-1');
   }
 
   @override
@@ -54,7 +47,7 @@ class _FakeGateway implements AiCompanionGateway {
 
   @override
   Future<AiVoiceSession> startVoiceCall() async =>
-      const AiVoiceSession(callId: 'call-voice', maxVoiceDurationSeconds: 300);
+      const AiVoiceSession(callId: 'call-voice', maxDurationSeconds: 300);
 
   @override
   Future<void> finishVoiceCall(String callId) async {
@@ -64,53 +57,35 @@ class _FakeGateway implements AiCompanionGateway {
 
 /// Stands in for the device recognizer: it records when listening starts and
 /// lets the test push a final transcript exactly like Android does.
-class _FakeSpeech extends SpeechToText {
-  SpeechResultListener? _results;
-  SpeechStatusListener? _status;
+class _FakeSpeech implements VoiceSpeech {
+  void Function(String status)? _status;
+  void Function(String words, bool finalResult)? _results;
   int listenCalls = 0;
   int cancelCalls = 0;
   String? lastLocale;
-  bool initialized = false;
 
   @override
   Future<bool> initialize({
-    SpeechErrorListener? onError,
-    SpeechStatusListener? onStatus,
-    dynamic debugLogging = false,
-    Duration finalTimeout = const Duration(seconds: 30),
-    List<SpeechConfigOption>? options,
+    required void Function(String status) onStatus,
+    required void Function(String errorMessage) onError,
   }) async {
     _status = onStatus;
-    initialized = true;
     return true;
   }
 
   @override
-  Future<List<LocaleName>> locales() async =>
-      <LocaleName>[LocaleName('bn_BD', 'Bangla (Bangladesh)')];
+  Future<List<String>> locales() async => const <String>['bn_BD'];
 
   @override
-  Future<dynamic> listen({
-    SpeechResultListener? onResult,
-    dynamic listenFor,
-    dynamic pauseFor,
-    dynamic localeId,
-    SpeechSoundLevelChange? onSoundLevelChange,
-    dynamic cancelOnError = false,
-    dynamic partialResults = true,
-    dynamic onDevice = false,
-    dynamic listenMode,
-    dynamic sampleRate = 0,
-    SpeechListenOptions? listenOptions,
+  Future<void> listen({
+    required void Function(String words, bool finalResult) onResult,
+    String? localeId,
   }) async {
     listenCalls++;
     _results = onResult;
-    lastLocale = listenOptions?.localeId;
+    lastLocale = localeId;
     _status?.call('listening');
   }
-
-  @override
-  Future<void> stop() async {}
 
   @override
   Future<void> cancel() async {
@@ -118,55 +93,22 @@ class _FakeSpeech extends SpeechToText {
   }
 
   /// Simulates the user finishing a sentence.
-  void hear(String words) {
-    _results?.call(
-      SpeechRecognitionResult(
-        <SpeechRecognitionWords>[
-          SpeechRecognitionWords(words, null, 0.9),
-        ],
-        ResultType.finalResult.value,
-      ),
-    );
-  }
+  void hear(String words) => _results?.call(words, true);
 }
 
-class _FakeTts extends FlutterTts {
+class _FakeSpeaker implements VoiceSpeaker {
   final List<String> spoken = <String>[];
-  String? language;
   int stopCalls = 0;
 
   @override
-  Future<dynamic> awaitSpeakCompletion(bool awaitCompletion) async => 1;
+  Future<String> prepare({required bool bengali}) async =>
+      bengali ? 'bn-BD' : 'en-US';
 
   @override
-  Future<dynamic> setSpeechRate(double rate) async => 1;
+  Future<void> speak(String text) async => spoken.add(text);
 
   @override
-  Future<dynamic> setVolume(double volume) async => 1;
-
-  @override
-  Future<dynamic> setPitch(double pitch) async => 1;
-
-  @override
-  Future<dynamic> isLanguageAvailable(String language) async => true;
-
-  @override
-  Future<dynamic> setLanguage(String language) async {
-    this.language = language;
-    return 1;
-  }
-
-  @override
-  Future<dynamic> speak(String text, {bool focus = false}) async {
-    spoken.add(text);
-    return 1;
-  }
-
-  @override
-  Future<dynamic> stop() async {
-    stopCalls++;
-    return 1;
-  }
+  Future<void> stop() async => stopCalls++;
 }
 
 Future<void> _until(bool Function() condition, {String? reason}) async {
@@ -182,18 +124,18 @@ Future<void> _until(bool Function() condition, {String? reason}) async {
 void main() {
   test('starting a call greets the user and opens the microphone by itself', () async {
     final speech = _FakeSpeech();
-    final tts = _FakeTts();
+    final speaker = _FakeSpeaker();
     final controller = VoiceCallController(
       service: _FakeGateway(),
       speech: speech,
-      tts: tts,
+      speaker: speaker,
     );
     addTearDown(controller.dispose);
 
     await controller.startCall();
     await _until(() => controller.phase == VoiceCallPhase.listening);
 
-    expect(tts.spoken.first, contains('হ্যালো'));
+    expect(speaker.spoken.first, contains('হ্যালো'));
     expect(controller.aiText, contains('আমি আছি তোমার পাশে'));
     expect(speech.listenCalls, 1);
     expect(speech.lastLocale, 'bn_BD');
@@ -205,11 +147,11 @@ void main() {
   test('a spoken sentence is answered and the microphone reopens automatically', () async {
     final gateway = _FakeGateway();
     final speech = _FakeSpeech();
-    final tts = _FakeTts();
+    final speaker = _FakeSpeaker();
     final controller = VoiceCallController(
       service: gateway,
       speech: speech,
-      tts: tts,
+      speaker: speaker,
     );
     addTearDown(controller.dispose);
 
@@ -219,7 +161,7 @@ void main() {
     speech.hear('আজ আমার মন ভালো নেই');
     await _until(() => gateway.sendCalls == 1);
     expect(gateway.lastMode, 'voice');
-    await _until(() => tts.spoken.contains(gateway.reply));
+    await _until(() => speaker.spoken.contains(gateway.reply));
     await _until(
       () => controller.phase == VoiceCallPhase.listening && speech.listenCalls == 2,
       reason: 'the call must listen again after speaking',
@@ -233,11 +175,11 @@ void main() {
 
   test('mute closes the microphone and unmute listens again', () async {
     final speech = _FakeSpeech();
-    final tts = _FakeTts();
+    final speaker = _FakeSpeaker();
     final controller = VoiceCallController(
       service: _FakeGateway(),
       speech: speech,
-      tts: tts,
+      speaker: speaker,
     );
     addTearDown(controller.dispose);
 
@@ -251,7 +193,7 @@ void main() {
     expect(speech.cancelCalls, greaterThanOrEqualTo(1));
 
     final listensWhileMuted = speech.listenCalls;
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(speech.listenCalls, listensWhileMuted);
 
     await controller.setMuted(false);
@@ -262,11 +204,11 @@ void main() {
   test('ending the call releases the microphone, speaker and server session', () async {
     final gateway = _FakeGateway();
     final speech = _FakeSpeech();
-    final tts = _FakeTts();
+    final speaker = _FakeSpeaker();
     final controller = VoiceCallController(
       service: gateway,
       speech: speech,
-      tts: tts,
+      speaker: speaker,
     );
     addTearDown(controller.dispose);
 
@@ -279,6 +221,6 @@ void main() {
     expect(controller.isListening, isFalse);
     expect(controller.durationLabel, '00:00');
     expect(gateway.finishCalls, 1);
-    expect(tts.stopCalls, greaterThanOrEqualTo(1));
+    expect(speaker.stopCalls, greaterThanOrEqualTo(1));
   });
 }

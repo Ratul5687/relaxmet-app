@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_companion_service.dart';
@@ -27,22 +25,149 @@ enum VoiceCallError {
   unknown,
 }
 
+/// Minimal seam over the device speech recognizer, so the listening loop can be
+/// tested without a microphone. [DeviceVoiceSpeech] is the production adapter.
+abstract interface class VoiceSpeech {
+  Future<bool> initialize({
+    required void Function(String status) onStatus,
+    required void Function(String errorMessage) onError,
+  });
+
+  Future<List<String>> locales();
+
+  Future<void> listen({
+    required void Function(String words, bool finalResult) onResult,
+    String? localeId,
+  });
+
+  Future<void> cancel();
+}
+
+/// Seam over device text-to-speech. [DeviceVoiceSpeaker] is used on device.
+abstract interface class VoiceSpeaker {
+  /// Returns the locale the speaker is using, or an empty string when the
+  /// device has no usable speech synthesis.
+  Future<String> prepare({required bool bengali});
+
+  Future<void> speak(String text);
+
+  Future<void> stop();
+}
+
+class DeviceVoiceSpeech implements VoiceSpeech {
+  final SpeechToText _speech = SpeechToText();
+
+  @override
+  Future<bool> initialize({
+    required void Function(String status) onStatus,
+    required void Function(String errorMessage) onError,
+  }) {
+    return _speech.initialize(
+      onStatus: onStatus,
+      onError: (error) => onError(error.errorMsg),
+    );
+  }
+
+  @override
+  Future<List<String>> locales() async {
+    try {
+      final list = await _speech.locales();
+      return list.map((locale) => locale.localeId).toList(growable: false);
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  @override
+  Future<void> listen({
+    required void Function(String words, bool finalResult) onResult,
+    String? localeId,
+  }) async {
+    await _speech.listen(
+      onResult: (result) => onResult(result.recognizedWords, result.finalResult),
+      listenOptions: SpeechListenOptions(
+        partialResults: true,
+        cancelOnError: false,
+        listenMode: ListenMode.dictation,
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 3),
+        localeId: localeId,
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    try {
+      await _speech.cancel();
+    } catch (_) {
+      // Cancelling an idle recognizer is safe.
+    }
+  }
+}
+
+class DeviceVoiceSpeaker implements VoiceSpeaker {
+  final FlutterTts _tts = FlutterTts();
+
+  @override
+  Future<String> prepare({required bool bengali}) async {
+    try {
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.setSpeechRate(0.5);
+      await _tts.setVolume(1.0);
+      await _tts.setPitch(1.0);
+      final candidates = bengali
+          ? const <String>['bn-BD', 'bn-IN', 'bn']
+          : const <String>['en-US', 'en-GB', 'en'];
+      for (final candidate in candidates) {
+        final available = await _tts.isLanguageAvailable(candidate);
+        if (available == true || available == 1) {
+          await _tts.setLanguage(candidate);
+          return candidate;
+        }
+      }
+      await _tts.setLanguage('en-US');
+      return 'en-US';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Future<void> speak(String text) async {
+    try {
+      await _tts.speak(text);
+    } catch (_) {
+      // A failed utterance must not break the conversation loop.
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    try {
+      await _tts.stop();
+    } catch (_) {
+      // A finished utterance has nothing to stop.
+    }
+  }
+}
+
 /// Runs a continuous two-way voice conversation:
 /// microphone → speech-to-text → Gemini → text-to-speech → microphone again.
 ///
-/// The user taps "Start call" once. Listening restarts automatically after each
-/// spoken reply, and stops only while the AI speaks, while the user is muted, or
+/// The user starts the call once. Listening restarts automatically after each
+/// spoken reply and stops only while the AI speaks, while the user is muted, or
 /// when the call ends, so recognition and playback never fight for the audio
 /// session.
 class VoiceCallController extends ChangeNotifier {
   VoiceCallController({
     AiCompanionGateway? service,
-    SpeechToText? speech,
-    FlutterTts? tts,
+    VoiceSpeech? speech,
+    VoiceSpeaker? speaker,
     this.bengali = true,
   }) : _service = service,
        _speech = speech,
-       _tts = tts;
+       _speaker = speaker;
 
   static const _greetingBn =
       'হ্যালো! আমি আছি তোমার পাশে। বলো, কী হয়েছে? '
@@ -53,8 +178,8 @@ class VoiceCallController extends ChangeNotifier {
   static const _restartDelay = Duration(milliseconds: 320);
 
   AiCompanionGateway? _service;
-  SpeechToText? _speech;
-  FlutterTts? _tts;
+  VoiceSpeech? _speech;
+  VoiceSpeaker? _speaker;
 
   bool bengali;
 
@@ -152,8 +277,8 @@ class VoiceCallController extends ChangeNotifier {
       return;
     }
 
-    _speech ??= SpeechToText();
-    _tts ??= FlutterTts();
+    _speech ??= DeviceVoiceSpeech();
+    _speaker ??= DeviceVoiceSpeaker();
 
     try {
       _micAvailable = await _speech!.initialize(
@@ -181,7 +306,8 @@ class VoiceCallController extends ChangeNotifier {
     }
 
     _sttLocale = await _preferredSttLocale();
-    _speechAvailable = await _prepareTts();
+    _ttsLocale = await _speaker!.prepare(bengali: bengali);
+    _speechAvailable = _ttsLocale.isNotEmpty;
     if (_disposed || generation != _generation) {
       _finishRemoteSession();
       return;
@@ -200,11 +326,7 @@ class VoiceCallController extends ChangeNotifier {
     if (_speechAvailable) {
       _phase = VoiceCallPhase.speaking;
       _notify();
-      try {
-        await _tts!.speak(opener);
-      } catch (_) {
-        // A failed greeting must not end the call.
-      }
+      await _speaker!.speak(opener);
     }
     if (_disposed || generation != _generation || !isActive) return;
     _phase = VoiceCallPhase.ready;
@@ -217,9 +339,7 @@ class VoiceCallController extends ChangeNotifier {
       final locales = await _speech!.locales();
       final prefix = bengali ? 'bn' : 'en';
       for (final locale in locales) {
-        if (locale.localeId.toLowerCase().startsWith(prefix)) {
-          return locale.localeId;
-        }
+        if (locale.toLowerCase().startsWith(prefix)) return locale;
       }
     } catch (_) {
       // Device locale listing is optional; the system default still works.
@@ -227,36 +347,12 @@ class VoiceCallController extends ChangeNotifier {
     return '';
   }
 
-  /// Returns true when a spoken reply is possible on this device.
-  Future<bool> _prepareTts() async {
-    final tts = _tts!;
-    try {
-      await tts.awaitSpeakCompletion(true);
-      await tts.setSpeechRate(0.5);
-      await tts.setVolume(1.0);
-      await tts.setPitch(1.0);
-      for (final candidate in const ['bn-BD', 'bn-IN', 'bn']) {
-        final available = await tts.isLanguageAvailable(candidate);
-        if (available == true || available == 1) {
-          await tts.setLanguage(candidate);
-          _ttsLocale = candidate;
-          return true;
-        }
-      }
-      await tts.setLanguage('en-US');
-      _ttsLocale = 'en-US';
-      return true;
-    } catch (_) {
-      _ttsLocale = '';
-      return false;
-    }
-  }
-
   /// Opens the microphone without any button press.
   Future<void> _startListening() async {
     if (!isActive || _muted || !_micAvailable || _speech == null) return;
     if (_listening || _submitting) return;
-    if (_phase == VoiceCallPhase.thinking || _phase == VoiceCallPhase.speaking) {
+    if (_phase == VoiceCallPhase.thinking ||
+        _phase == VoiceCallPhase.speaking) {
       return;
     }
     _listening = true;
@@ -266,15 +362,8 @@ class VoiceCallController extends ChangeNotifier {
     _notify();
     try {
       await _speech!.listen(
-        onResult: _onResult,
-        listenOptions: SpeechListenOptions(
-          partialResults: true,
-          cancelOnError: false,
-          listenMode: ListenMode.dictation,
-          listenFor: const Duration(seconds: 60),
-          pauseFor: const Duration(seconds: 3),
-          localeId: _sttLocale.isEmpty ? null : _sttLocale,
-        ),
+        onResult: _onRecognition,
+        localeId: _sttLocale.isEmpty ? null : _sttLocale,
       );
     } catch (_) {
       _listening = false;
@@ -293,30 +382,24 @@ class VoiceCallController extends ChangeNotifier {
 
   Future<void> _cancelListening() async {
     _listening = false;
-    try {
-      await _speech?.cancel();
-    } catch (_) {
-      // Cancelling an idle recognizer is safe.
-    }
+    await _speech?.cancel();
   }
 
-  void _onResult(SpeechRecognitionResult result) {
-    final words = result.recognizedWords.trim();
-    if (words.isNotEmpty) {
-      _userText = words;
+  void _onRecognition(String words, bool finalResult) {
+    final heard = words.trim();
+    if (heard.isNotEmpty) {
+      _userText = heard;
       _notify();
     }
-    if (result.finalResult && words.isNotEmpty && _listening && !_submitting) {
+    if (finalResult && heard.isNotEmpty && _listening && !_submitting) {
       _listening = false;
-      unawaited(_submit(words));
+      unawaited(_submit(heard));
     }
   }
 
   void _onSpeechStatus(String status) {
     if (status == 'listening') {
-      if (_muted || !isActive) {
-        unawaited(_cancelListening());
-      }
+      if (_muted || !isActive) unawaited(_cancelListening());
       return;
     }
     if (status != 'done' && status != 'notListening') return;
@@ -330,10 +413,10 @@ class VoiceCallController extends ChangeNotifier {
     }
   }
 
-  void _onSpeechError(SpeechRecognitionError error) {
+  void _onSpeechError(String message) {
     if (!_listening) return;
     _listening = false;
-    final value = error.errorMsg.toLowerCase();
+    final value = message.toLowerCase();
     if (value.contains('permission') || value.contains('denied')) {
       _error = VoiceCallError.micDenied;
       _phase = VoiceCallPhase.ready;
@@ -385,11 +468,7 @@ class VoiceCallController extends ChangeNotifier {
       if (_speechAvailable && !_muted) {
         _phase = VoiceCallPhase.speaking;
         _notify();
-        try {
-          await _tts!.speak(reply.reply);
-        } catch (_) {
-          // A failed utterance must not break the conversation loop.
-        }
+        await _speaker!.speak(reply.reply);
       }
     } on AiCompanionFailure catch (failure) {
       if (!_disposed && generation == _generation) _failFromService(failure);
@@ -462,20 +541,15 @@ class VoiceCallController extends ChangeNotifier {
   }
 
   Future<void> _stopSpeaking() async {
-    try {
-      await _tts?.stop();
-    } catch (_) {
-      // A finished utterance has nothing to stop.
-    }
+    await _speaker?.stop();
   }
 
   /// Ends the call and releases the microphone and speaker.
   Future<void> endCall() async {
     _generation++;
     _stopTimer();
-    _listening = false;
-    _muted = false;
     await _cancelListening();
+    _muted = false;
     await _stopSpeaking();
     _phase = VoiceCallPhase.idle;
     _duration = Duration.zero;
@@ -528,7 +602,7 @@ class VoiceCallController extends ChangeNotifier {
     _stopTimer();
     _finishRemoteSession();
     _speech?.cancel();
-    _tts?.stop();
+    _speaker?.stop();
     super.dispose();
   }
 }

@@ -41,7 +41,7 @@ class _VoiceGateway implements AiCompanionGateway {
 
   @override
   Future<AiVoiceSession> startVoiceCall() async =>
-      const AiVoiceSession(callId: 'call-1', maxVoiceDurationSeconds: 300);
+      const AiVoiceSession(callId: 'call-1', maxDurationSeconds: 300);
 
   @override
   Future<void> finishVoiceCall(String callId) async {}
