@@ -9,7 +9,13 @@ import {
   patchDocument,
   runQuery,
 } from './firestore.js';
-import { AiError, AUDIO_CATEGORIES, requestGemini, SUPPORTED_GEMINI_MODELS } from './gemini.js';
+import {
+  AiError,
+  AUDIO_CATEGORIES,
+  languageDirective,
+  requestGemini,
+  SUPPORTED_GEMINI_MODELS,
+} from './gemini.js';
 import { buildStreamResponse, resolveEpisodeAccess } from './media.js';
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
@@ -621,6 +627,7 @@ async function chatHandler(env, request) {
       config,
       [...history, { role: 'user', parts: [{ text: message }] }],
       audioOptions,
+      languageDirective(message),
     );
   } catch (error) {
     await recordError(env, errorCode(error), config.model, mode);
