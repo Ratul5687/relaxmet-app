@@ -186,6 +186,7 @@ class VoiceCallController extends ChangeNotifier {
   VoiceCallPhase _phase = VoiceCallPhase.idle;
   VoiceCallError? _error;
   String _userText = '';
+  String _utterance = '';
   String _aiText = '';
   String _conversationId = '';
   String _voiceCallId = '';
@@ -256,6 +257,7 @@ class VoiceCallController extends ChangeNotifier {
     final generation = ++_generation;
     _error = null;
     _userText = '';
+    _utterance = '';
     _aiText = '';
     _muted = false;
     _listening = false;
@@ -357,7 +359,9 @@ class VoiceCallController extends ChangeNotifier {
     }
     _listening = true;
     _error = null;
-    _userText = '';
+    // The last finished sentence stays on screen; only the live buffer for the
+    // new turn is reset, so a silent restart can never resubmit old text.
+    _utterance = '';
     _phase = VoiceCallPhase.listening;
     _notify();
     try {
@@ -388,6 +392,7 @@ class VoiceCallController extends ChangeNotifier {
   void _onRecognition(String words, bool finalResult) {
     final heard = words.trim();
     if (heard.isNotEmpty) {
+      _utterance = heard;
       _userText = heard;
       _notify();
     }
@@ -405,7 +410,7 @@ class VoiceCallController extends ChangeNotifier {
     if (status != 'done' && status != 'notListening') return;
     if (!_listening || _submitting) return;
     _listening = false;
-    final heard = _userText.trim();
+    final heard = _utterance.trim();
     if (heard.isNotEmpty) {
       unawaited(_submit(heard));
     } else {
@@ -431,13 +436,13 @@ class VoiceCallController extends ChangeNotifier {
     }
     // Silence, no match and timeouts are normal in a hands-free loop: treat
     // them as "nothing said yet" and keep listening instead of failing the call.
-    if (_userText.trim().isEmpty) {
+    if (_utterance.trim().isEmpty) {
       _phase = VoiceCallPhase.ready;
       _notify();
       unawaited(_resumeListening());
       return;
     }
-    unawaited(_submit(_userText.trim()));
+    unawaited(_submit(_utterance.trim()));
   }
 
   Future<void> _submit(String heard) async {

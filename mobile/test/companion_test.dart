@@ -468,6 +468,7 @@ void main() {
       find.byKey(const Key('companion-input')),
       'I feel lonely today',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('companion-send')));
     await tester.pumpAndSettle();
 
@@ -493,6 +494,7 @@ void main() {
       find.byKey(const Key('companion-input')),
       'I want to die',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('companion-send')));
     await tester.pumpAndSettle();
 
@@ -531,6 +533,7 @@ void main() {
         'Ami onek overthinking kortesi\n'
         'Give me advice to improve my confidence';
     await tester.enterText(finder, typed);
+    await tester.pump();
     final controller = tester.widget<TextField>(finder).controller!;
     expect(controller.text, typed);
     expect(controller.text.split('\n').length, 3);
@@ -545,6 +548,7 @@ void main() {
     expect(send.onPressed, isNotNull);
 
     await tester.enterText(finder, '');
+    await tester.pump();
     final emptySend = tester.widget<FilledButton>(
       find.byKey(const Key('companion-send')),
     );
