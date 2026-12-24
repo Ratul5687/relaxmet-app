@@ -8,8 +8,8 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_companion_service.dart';
 
-/// Turn-based voice states. There is no simulated call: every state below is
-/// driven by the microphone, the Gemini callable, or device text-to-speech.
+/// Hands-free call states. Every state below is driven by the microphone, the
+/// AI backend, or device text-to-speech; nothing is simulated.
 enum VoiceCallPhase { idle, preparing, ready, listening, thinking, speaking }
 
 enum VoiceCallError {
@@ -27,10 +27,13 @@ enum VoiceCallError {
   unknown,
 }
 
-/// Coordinates microphone → Gemini → speaker for one call session.
+/// Runs a continuous two-way voice conversation:
+/// microphone → speech-to-text → Gemini → text-to-speech → microphone again.
 ///
-/// Push-to-talk is used instead of full duplex so cost and battery stay low and
-/// Bangla recognition stays reliable on mid-range Android devices.
+/// The user taps "Start call" once. Listening restarts automatically after each
+/// spoken reply, and stops only while the AI speaks, while the user is muted, or
+/// when the call ends, so recognition and playback never fight for the audio
+/// session.
 class VoiceCallController extends ChangeNotifier {
   VoiceCallController({
     AiCompanionGateway? service,
@@ -40,6 +43,14 @@ class VoiceCallController extends ChangeNotifier {
   }) : _service = service,
        _speech = speech,
        _tts = tts;
+
+  static const _greetingBn =
+      'হ্যালো! আমি আছি তোমার পাশে। বলো, কী হয়েছে? '
+      'তোমার মনের কথা আমাকে বলতে পারো।';
+  static const _greetingEn =
+      "Hello! I'm here with you. Tell me, what's on your mind? I'm listening.";
+
+  static const _restartDelay = Duration(milliseconds: 320);
 
   AiCompanionGateway? _service;
   SpeechToText? _speech;
@@ -57,12 +68,14 @@ class VoiceCallController extends ChangeNotifier {
   Duration _duration = Duration.zero;
   bool _micAvailable = false;
   bool _speechAvailable = false;
+  bool _muted = false;
+  bool _listening = false;
+  bool _submitting = false;
   String _ttsLocale = '';
   String _sttLocale = '';
 
   Timer? _ticker;
   Stopwatch? _stopwatch;
-  bool _submitting = false;
   bool _disposed = false;
   int _generation = 0;
 
@@ -74,9 +87,24 @@ class VoiceCallController extends ChangeNotifier {
   bool get isActive => _phase != VoiceCallPhase.idle;
   bool get micAvailable => _micAvailable;
   bool get speechAvailable => _speechAvailable;
+  bool get isMuted => _muted;
+  bool get isListening => _listening && !_muted;
+  bool get isAiSpeaking => _phase == VoiceCallPhase.speaking;
   String get ttsLocale => _ttsLocale;
   String get sttLocale => _sttLocale;
   int get maxDurationSeconds => _maxDurationSeconds;
+  String get greeting => bengali ? _greetingBn : _greetingEn;
+
+  /// Human readable microphone state for the call screen.
+  String get micStatusLabel {
+    if (!isActive) return 'off';
+    if (_muted) return 'muted';
+    if (!_micAvailable) return 'unavailable';
+    if (_listening) return 'active';
+    if (_phase == VoiceCallPhase.speaking) return 'pausedForSpeech';
+    if (_phase == VoiceCallPhase.thinking) return 'pausedForThinking';
+    return 'ready';
+  }
 
   String get durationLabel {
     final minutes = _duration.inMinutes.toString().padLeft(2, '0');
@@ -96,14 +124,17 @@ class VoiceCallController extends ChangeNotifier {
     _notify();
   }
 
-  /// Starts a call: prepares the device voice engines and begins the timer.
-  /// The microphone is only opened when the user actually holds to talk.
+  /// Starts the call: connects the AI session, prepares the microphone and the
+  /// speaker, speaks the greeting, then opens the microphone automatically.
   Future<void> startCall() async {
     if (isActive) return;
     final generation = ++_generation;
     _error = null;
     _userText = '';
     _aiText = '';
+    _muted = false;
+    _listening = false;
+    _submitting = false;
     _phase = VoiceCallPhase.preparing;
     _notify();
 
@@ -159,6 +190,26 @@ class VoiceCallController extends ChangeNotifier {
     _phase = VoiceCallPhase.ready;
     _startTimer();
     _notify();
+    unawaited(_greetThenListen(generation));
+  }
+
+  /// Speaks the opening line, then hands the turn to the user automatically.
+  Future<void> _greetThenListen(int generation) async {
+    final opener = greeting;
+    _aiText = opener;
+    if (_speechAvailable) {
+      _phase = VoiceCallPhase.speaking;
+      _notify();
+      try {
+        await _tts!.speak(opener);
+      } catch (_) {
+        // A failed greeting must not end the call.
+      }
+    }
+    if (_disposed || generation != _generation || !isActive) return;
+    _phase = VoiceCallPhase.ready;
+    _notify();
+    await _startListening();
   }
 
   Future<String> _preferredSttLocale() async {
@@ -201,18 +252,14 @@ class VoiceCallController extends ChangeNotifier {
     }
   }
 
-  /// Push-to-talk press. Cancels any reply that is currently being spoken.
-  Future<void> beginListening() async {
-    if (_phase != VoiceCallPhase.ready) {
-      if (_phase == VoiceCallPhase.speaking) {
-        await _stopSpeaking();
-        _phase = VoiceCallPhase.ready;
-        _notify();
-      } else {
-        return;
-      }
+  /// Opens the microphone without any button press.
+  Future<void> _startListening() async {
+    if (!isActive || _muted || !_micAvailable || _speech == null) return;
+    if (_listening || _submitting) return;
+    if (_phase == VoiceCallPhase.thinking || _phase == VoiceCallPhase.speaking) {
+      return;
     }
-    if (_submitting || _speech == null) return;
+    _listening = true;
     _error = null;
     _userText = '';
     _phase = VoiceCallPhase.listening;
@@ -222,30 +269,35 @@ class VoiceCallController extends ChangeNotifier {
         onResult: _onResult,
         listenOptions: SpeechListenOptions(
           partialResults: true,
-          cancelOnError: true,
+          cancelOnError: false,
           listenMode: ListenMode.dictation,
-          listenFor: const Duration(seconds: 45),
+          listenFor: const Duration(seconds: 60),
           pauseFor: const Duration(seconds: 3),
           localeId: _sttLocale.isEmpty ? null : _sttLocale,
         ),
       );
     } catch (_) {
+      _listening = false;
       _error = VoiceCallError.speechUnsupported;
       _phase = VoiceCallPhase.ready;
       _notify();
     }
   }
 
-  /// Push-to-talk release. Stops the microphone and sends what was heard.
-  Future<void> endListening() async {
-    if (_phase != VoiceCallPhase.listening) return;
+  Future<void> _resumeListening() async {
+    if (!isActive || _muted || _disposed) return;
+    await Future<void>.delayed(_restartDelay);
+    if (!isActive || _muted || _disposed || _listening) return;
+    await _startListening();
+  }
+
+  Future<void> _cancelListening() async {
+    _listening = false;
     try {
-      await _speech?.stop();
+      await _speech?.cancel();
     } catch (_) {
-      // Stopping an already-finished recognizer is harmless.
+      // Cancelling an idle recognizer is safe.
     }
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (_phase == VoiceCallPhase.listening) await _submit();
   }
 
   void _onResult(SpeechRecognitionResult result) {
@@ -254,43 +306,71 @@ class VoiceCallController extends ChangeNotifier {
       _userText = words;
       _notify();
     }
-    if (result.finalResult &&
-        words.isNotEmpty &&
-        _phase == VoiceCallPhase.listening) {
-      unawaited(_submit());
+    if (result.finalResult && words.isNotEmpty && _listening && !_submitting) {
+      _listening = false;
+      unawaited(_submit(words));
     }
   }
 
   void _onSpeechStatus(String status) {
-    if (status == 'done' && _phase == VoiceCallPhase.listening) {
-      unawaited(_submit());
+    if (status == 'listening') {
+      if (_muted || !isActive) {
+        unawaited(_cancelListening());
+      }
+      return;
+    }
+    if (status != 'done' && status != 'notListening') return;
+    if (!_listening || _submitting) return;
+    _listening = false;
+    final heard = _userText.trim();
+    if (heard.isNotEmpty) {
+      unawaited(_submit(heard));
+    } else {
+      unawaited(_resumeListening());
     }
   }
 
   void _onSpeechError(SpeechRecognitionError error) {
+    if (!_listening) return;
+    _listening = false;
     final value = error.errorMsg.toLowerCase();
-    _error = value.contains('permission') || value.contains('denied')
-        ? VoiceCallError.micDenied
-        : value.contains('network')
-        ? VoiceCallError.unavailable
-        : VoiceCallError.speechUnsupported;
-    if (_phase == VoiceCallPhase.listening) _phase = VoiceCallPhase.ready;
-    _notify();
+    if (value.contains('permission') || value.contains('denied')) {
+      _error = VoiceCallError.micDenied;
+      _phase = VoiceCallPhase.ready;
+      _notify();
+      return;
+    }
+    if (value.contains('network') || value.contains('server')) {
+      _error = VoiceCallError.unavailable;
+      _phase = VoiceCallPhase.ready;
+      _notify();
+      return;
+    }
+    // Silence, no match and timeouts are normal in a hands-free loop: treat
+    // them as "nothing said yet" and keep listening instead of failing the call.
+    if (_userText.trim().isEmpty) {
+      _phase = VoiceCallPhase.ready;
+      _notify();
+      unawaited(_resumeListening());
+      return;
+    }
+    unawaited(_submit(_userText.trim()));
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(String heard) async {
     if (_submitting) return;
-    final text = _userText.trim();
+    final text = heard.trim();
     if (text.isEmpty) {
-      _phase = VoiceCallPhase.ready;
-      _error = VoiceCallError.noSpeech;
-      _notify();
+      unawaited(_resumeListening());
       return;
     }
     _submitting = true;
     final generation = _generation;
+    _userText = text;
     _phase = VoiceCallPhase.thinking;
+    _error = null;
     _notify();
+    await _cancelListening();
 
     try {
       final reply = await _service!.send(
@@ -302,23 +382,25 @@ class VoiceCallController extends ChangeNotifier {
       _conversationId = reply.conversationId;
       _aiText = reply.reply;
       _error = null;
-      if (!_speechAvailable) {
-        _phase = VoiceCallPhase.ready;
+      if (_speechAvailable && !_muted) {
+        _phase = VoiceCallPhase.speaking;
         _notify();
-        return;
+        try {
+          await _tts!.speak(reply.reply);
+        } catch (_) {
+          // A failed utterance must not break the conversation loop.
+        }
       }
-      _phase = VoiceCallPhase.speaking;
-      _notify();
-      await _tts!.speak(reply.reply);
-      if (_disposed || generation != _generation) return;
-      _phase = VoiceCallPhase.ready;
-      _notify();
     } on AiCompanionFailure catch (failure) {
-      if (_disposed || generation != _generation) return;
-      _failFromService(failure);
+      if (!_disposed && generation == _generation) _failFromService(failure);
+      return;
     } finally {
       _submitting = false;
     }
+    if (_disposed || generation != _generation || !isActive) return;
+    _phase = VoiceCallPhase.ready;
+    _notify();
+    await _resumeListening();
   }
 
   void _failFromService(AiCompanionFailure failure) {
@@ -347,6 +429,38 @@ class VoiceCallController extends ChangeNotifier {
     _notify();
   }
 
+  /// Mutes or unmutes the microphone mid-call. Unmuting listens again at once.
+  Future<void> setMuted(bool value) async {
+    if (!isActive || _muted == value) return;
+    _muted = value;
+    if (value) {
+      await _cancelListening();
+      await _stopSpeaking();
+      if (_phase == VoiceCallPhase.listening ||
+          _phase == VoiceCallPhase.speaking) {
+        _phase = VoiceCallPhase.ready;
+      }
+      _notify();
+      return;
+    }
+    _error = null;
+    _notify();
+    await _resumeListening();
+  }
+
+  Future<void> toggleMute() => setMuted(!_muted);
+
+  /// Retries after a recoverable error without ending the call.
+  Future<void> retry() async {
+    if (!isActive) {
+      await startCall();
+      return;
+    }
+    _error = null;
+    _notify();
+    await _resumeListening();
+  }
+
   Future<void> _stopSpeaking() async {
     try {
       await _tts?.stop();
@@ -359,11 +473,9 @@ class VoiceCallController extends ChangeNotifier {
   Future<void> endCall() async {
     _generation++;
     _stopTimer();
-    try {
-      await _speech?.cancel();
-    } catch (_) {
-      // Cancelling an idle recognizer is safe.
-    }
+    _listening = false;
+    _muted = false;
+    await _cancelListening();
     await _stopSpeaking();
     _phase = VoiceCallPhase.idle;
     _duration = Duration.zero;

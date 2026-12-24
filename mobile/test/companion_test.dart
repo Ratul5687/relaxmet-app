@@ -500,4 +500,55 @@ void main() {
     expect(find.byKey(const Key('companion-call-999')), findsOneWidget);
     expect(companion.hasCrisisWarning, isTrue);
   });
+
+  testWidgets('the composer stays editable for typing, selection and multiline', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = await signedInState();
+    final companion = CompanionController.preview();
+
+    await tester.pumpWidget(RelaxMetApp(state: state, companion: companion));
+    await tester.tap(find.byKey(const Key('home-companion-card')));
+    await tester.pumpAndSettle();
+
+    final finder = find.byKey(const Key('companion-input'));
+    final field = tester.widget<TextField>(finder);
+    expect(field.enabled, isTrue, reason: 'the box must never be disabled');
+    expect(field.readOnly, isFalse);
+    expect(field.enableInteractiveSelection, isTrue);
+    expect(field.keyboardType, TextInputType.multiline);
+    expect(field.textInputAction, TextInputAction.newline);
+    expect(field.minLines, 1);
+    expect(field.maxLines, 5);
+
+    const typed =
+        'আজ আমার মন ভালো নেই\n'
+        'Ami onek overthinking kortesi\n'
+        'Give me advice to improve my confidence';
+    await tester.enterText(finder, typed);
+    final controller = tester.widget<TextField>(finder).controller!;
+    expect(controller.text, typed);
+    expect(controller.text.split('\n').length, 3);
+
+    controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+    expect(controller.selection.baseOffset, 0);
+    expect(controller.selection.extentOffset, 5);
+
+    final send = tester.widget<FilledButton>(
+      find.byKey(const Key('companion-send')),
+    );
+    expect(send.onPressed, isNotNull);
+
+    await tester.enterText(finder, '');
+    final emptySend = tester.widget<FilledButton>(
+      find.byKey(const Key('companion-send')),
+    );
+    expect(emptySend.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

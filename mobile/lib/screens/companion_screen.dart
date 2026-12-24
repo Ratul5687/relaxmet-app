@@ -22,11 +22,13 @@ class CompanionScreen extends StatefulWidget {
 
 class _CompanionScreenState extends State<CompanionScreen> {
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _scroll = ScrollController();
 
   @override
   void dispose() {
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -36,9 +38,19 @@ class _CompanionScreenState extends State<CompanionScreen> {
   Future<void> _send(CompanionController controller, String raw) async {
     final text = raw.trim();
     if (text.isEmpty || controller.isSending) return;
-    _input.clear();
-    await controller.send(text, bengali: _bengali);
+    // Keep the typed draft until the message is actually accepted, so a failed
+    // or refused send never loses what the user wrote.
+    final draft = _input.text;
+    final hadFocus = _inputFocus.hasFocus;
+    if (draft.trim() == text) _input.clear();
+    try {
+      await controller.send(text, bengali: _bengali);
+    } catch (_) {
+      if (mounted && _input.text.isEmpty) _input.text = draft;
+      return;
+    }
     if (!mounted) return;
+    if (hadFocus && !_inputFocus.hasFocus) _inputFocus.requestFocus();
     if (controller.persistenceFailed) _showPersistenceWarning();
     _scrollToEnd();
   }
@@ -399,10 +411,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         ),
                       _Composer(
                         controller: _input,
-                        enabled:
-                            !controller.isSending &&
-                            controller.availability !=
-                                CompanionAvailability.checking,
+                        focusNode: _inputFocus,
                         sending: controller.isSending,
                         onSend: () => _send(controller, _input.text),
                       ),
@@ -1142,13 +1151,13 @@ class _MessageBubble extends StatelessWidget {
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.controller,
-    required this.enabled,
+    required this.focusNode,
     required this.sending,
     required this.onSend,
   });
 
   final TextEditingController controller;
-  final bool enabled;
+  final FocusNode focusNode;
   final bool sending;
   final VoidCallback onSend;
 
@@ -1167,9 +1176,18 @@ class _Composer extends StatelessWidget {
             child: TextField(
               key: const Key('companion-input'),
               controller: controller,
-              enabled: enabled,
+              focusNode: focusNode,
+              // The composer stays editable at all times: disabling it blocked
+              // typing, selection and paste while the AI connection was being
+              // checked or a reply was still streaming in.
+              enabled: true,
+              readOnly: false,
+              enableInteractiveSelection: true,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              textCapitalization: TextCapitalization.sentences,
               minLines: 1,
-              maxLines: 4,
+              maxLines: 5,
               maxLength: 4000,
               buildCounter: (
                 _, {
@@ -1177,8 +1195,7 @@ class _Composer extends StatelessWidget {
                 required isFocused,
                 maxLength,
               }) => null,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
+              onTap: focusNode.requestFocus,
               style: const TextStyle(color: AppColors.ink),
               cursorColor: AppColors.cyan,
               decoration: InputDecoration(
@@ -1198,28 +1215,34 @@ class _Composer extends StatelessWidget {
           const SizedBox(width: 9),
           SizedBox.square(
             dimension: 50,
-            child: FilledButton(
-              key: const Key('companion-send'),
-              onPressed: enabled ? onSend : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.cyan,
-                foregroundColor: AppColors.midnight,
-                disabledBackgroundColor: AppColors.line,
-                minimumSize: Size.zero,
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: sending
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: AppColors.midnight,
-                      ),
-                    )
-                  : const Icon(Icons.arrow_upward_rounded, size: 21),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final canSend = value.text.trim().isNotEmpty && !sending;
+                return FilledButton(
+                  key: const Key('companion-send'),
+                  onPressed: canSend ? onSend : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.cyan,
+                    foregroundColor: AppColors.midnight,
+                    disabledBackgroundColor: AppColors.line,
+                    minimumSize: Size.zero,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: sending
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.midnight,
+                          ),
+                        )
+                      : const Icon(Icons.arrow_upward_rounded, size: 21),
+                );
+              },
             ),
           ),
         ],

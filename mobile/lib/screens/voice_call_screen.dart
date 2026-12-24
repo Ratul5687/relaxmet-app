@@ -6,16 +6,25 @@ import '../data/ai_companion_service.dart';
 import '../data/voice_call_controller.dart';
 import '../widgets/app_ui.dart';
 
-/// Real push-to-talk voice conversation with RelaxMet AI.
+/// Hands-free voice conversation with RelaxMet AI.
 ///
-/// Speech recognition and speech synthesis run on the device; only the text
-/// turn is sent to the existing `aiCompanion` callable.
+/// The user starts the call once. Speech recognition and speech synthesis run on
+/// the device; only the text turn is sent to the existing AI Worker.
 class VoiceCallScreen extends StatefulWidget {
-  const VoiceCallScreen({super.key, this.controller, this.service});
+  const VoiceCallScreen({
+    super.key,
+    this.controller,
+    this.service,
+    this.autoStart = true,
+  });
 
   /// Injection point used by tests; production creates its own controller.
   final VoiceCallController? controller;
   final AiCompanionGateway? service;
+
+  /// Opens the call as soon as the screen appears, so a single tap on the entry
+  /// button is the only interaction needed to start talking.
+  final bool autoStart;
 
   @override
   State<VoiceCallScreen> createState() => _VoiceCallScreenState();
@@ -34,6 +43,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   void initState() {
     super.initState();
     _controller.addListener(_onControllerChanged);
+    if (widget.autoStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_controller.isActive) _controller.startCall();
+      });
+    }
   }
 
   void _onControllerChanged() {
@@ -64,10 +78,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
   Widget build(BuildContext context) {
     final phase = _controller.phase;
     final active = _controller.isActive;
-    final canTalk =
-        phase == VoiceCallPhase.ready ||
-        phase == VoiceCallPhase.speaking ||
-        phase == VoiceCallPhase.listening;
 
     return Scaffold(
       key: const Key('voice-call-screen'),
@@ -175,7 +185,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                               await _controller.endCall();
                               await _controller.startCall();
                             }
-                          : null,
+                          : _controller.retry,
                     ),
                   ],
                   const SizedBox(height: 18),
@@ -187,23 +197,28 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                       onTap: _controller.startCall,
                     )
                   else ...[
-                    _HoldToTalkButton(
-                      enabled: canTalk && !(phase == VoiceCallPhase.thinking),
-                      phase: phase,
-                      bengali: _bengali,
-                      onStart: _controller.beginListening,
-                      onStop: _controller.endListening,
-                    ),
+                    _MicPanel(controller: _controller, bengali: _bengali),
                     const SizedBox(height: 12),
-                    _EndCallButton(onTap: _controller.endCall),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _MuteButton(
+                            muted: _controller.isMuted,
+                            onTap: _controller.toggleMute,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: _EndCallButton(onTap: _controller.endCall)),
+                      ],
+                    ),
                   ],
                   const SizedBox(height: 16),
                   _EngineStatus(controller: _controller, bengali: _bengali),
                   const SizedBox(height: 12),
                   Text(
                     context.tr(
-                      'কথা বলার জন্য বোতাম চেপে ধরে রাখুন, শেষ হলে ছেড়ে দিন। উত্তর শুধু এই আলাপে ব্যবহৃত হয়; এটি রোগ নির্ণয় বা থেরাপির বিকল্প নয়।',
-                      'Hold the button to speak, release when finished. Replies are used only for this conversation and are not a diagnosis or a replacement for therapy.',
+                      'কল শুরু হলে AI নিজেই কথা বলবে, তারপর মাইক চালু হয়ে আপনার কথা শুনবে। কোনো বোতাম চেপে ধরে রাখতে হবে না — স্বাভাবিকভাবে বলুন, থামলে AI নিজেই উত্তর দেবে। উত্তর শুধু এই আলাপে ব্যবহৃত হয়; এটি রোগ নির্ণয় বা থেরাপির বিকল্প নয়।',
+                      'Once the call starts the AI greets you, then the microphone stays on so you can speak naturally without holding anything. Replies are used only for this conversation and are not a diagnosis or a replacement for therapy.',
                     ),
                     key: const Key('voice-call-disclaimer'),
                     textAlign: TextAlign.center,
@@ -469,71 +484,129 @@ class _ErrorCard extends StatelessWidget {
   }
 }
 
-class _HoldToTalkButton extends StatelessWidget {
-  const _HoldToTalkButton({
-    required this.enabled,
-    required this.phase,
-    required this.bengali,
-    required this.onStart,
-    required this.onStop,
-  });
+/// Live microphone/connection panel. The microphone stays on by itself; this
+/// panel only reports what the call is doing right now.
+class _MicPanel extends StatelessWidget {
+  const _MicPanel({required this.controller, required this.bengali});
 
-  final bool enabled;
-  final VoiceCallPhase phase;
+  final VoiceCallController controller;
   final bool bengali;
-  final Future<void> Function() onStart;
-  final Future<void> Function() onStop;
 
   @override
   Widget build(BuildContext context) {
-    final listening = phase == VoiceCallPhase.listening;
-    final label = listening
-        ? (bengali ? 'শুনছি… ছাড়লে পাঠাবে' : 'Listening… release to send')
-        : (bengali ? 'চেপে ধরে বলুন' : 'Hold to talk');
+    final listening = controller.isListening;
+    final speaking = controller.isAiSpeaking;
+    final muted = controller.isMuted;
+    final thinking = controller.phase == VoiceCallPhase.thinking;
+    final Color accent;
+    final String label;
+    if (muted) {
+      accent = AppColors.coral;
+      label = bengali ? 'মাইক বন্ধ (মিউট)' : 'Microphone muted';
+    } else if (listening) {
+      accent = AppColors.cyan;
+      label = bengali ? 'মাইক চালু · শুনছি…' : 'Microphone on · Listening…';
+    } else if (speaking) {
+      accent = AppColors.lavender;
+      label = bengali
+          ? 'AI বলছে · শেষ হলে আবার শুনব'
+          : 'AI speaking · listening resumes after';
+    } else if (thinking) {
+      accent = AppColors.lavender;
+      label = bengali ? 'উত্তর তৈরি হচ্ছে…' : 'Preparing a reply…';
+    } else {
+      accent = AppColors.cyan;
+      label = bengali ? 'সংযুক্ত · মাইক প্রস্তুত' : 'Connected · microphone ready';
+    }
 
-    return Listener(
-      onPointerDown: enabled ? (_) => onStart() : null,
-      onPointerUp: enabled ? (_) => onStop() : null,
-      onPointerCancel: enabled ? (_) => onStop() : null,
-      child: AnimatedContainer(
-        key: const Key('voice-call-talk'),
-        duration: const Duration(milliseconds: 160),
-        height: 92,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: listening
-                ? const [AppColors.cyan, Color(0xFF8AF0D0)]
-                : const [AppColors.cyan, AppColors.lavender],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.cyan.withValues(alpha: 0.24),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
+    return Container(
+      key: const Key('voice-call-mic-status'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          AnimatedContainer(
+            key: const Key('voice-call-listening'),
+            duration: const Duration(milliseconds: 240),
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: activeDotColor(accent, listening: listening),
             ),
-          ],
-        ),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                listening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                color: AppColors.midnight,
-                size: 24,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.midnight,
-                ),
-              ),
-            ],
           ),
+          const SizedBox(width: 12),
+          Icon(
+            muted
+                ? Icons.mic_off_rounded
+                : listening
+                ? Icons.mic_rounded
+                : speaking
+                ? Icons.volume_up_rounded
+                : Icons.mic_none_rounded,
+            size: 20,
+            color: accent,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Color activeDotColor(Color accent, {required bool listening}) =>
+      listening ? accent : accent.withValues(alpha: 0.35);
+}
+
+class _MuteButton extends StatelessWidget {
+  const _MuteButton({required this.muted, required this.onTap});
+
+  final bool muted;
+  final Future<void> Function() onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: OutlinedButton.icon(
+        key: const Key('voice-call-mute'),
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: muted ? AppColors.midnight : AppColors.ink,
+          backgroundColor: muted
+              ? AppColors.coral.withValues(alpha: 0.9)
+              : Colors.transparent,
+          side: BorderSide(
+            color: (muted ? AppColors.coral : AppColors.line).withValues(
+              alpha: 0.7,
+            ),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        icon: Icon(
+          muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+          size: 18,
+        ),
+        label: Text(
+          muted
+              ? context.tr('আনমিউট', 'Unmute')
+              : context.tr('মিউট', 'Mute'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -680,7 +753,9 @@ _PhaseVisual _phaseVisual(VoiceCallPhase phase, bool bengali) {
     case VoiceCallPhase.ready:
       return _PhaseVisual(
         bengali ? 'আপনার কথা শোনার জন্য প্রস্তুত' : 'Ready for your voice',
-        bengali ? 'বোতাম চেপে ধরে বলুন।' : 'Hold the button and speak.',
+        bengali
+            ? 'মাইক চালু হচ্ছে, কিছু বলুন।'
+            : 'The microphone is starting — just speak.',
         Icons.mic_none_rounded,
         AppColors.cyan,
       );
@@ -688,8 +763,8 @@ _PhaseVisual _phaseVisual(VoiceCallPhase phase, bool bengali) {
       return _PhaseVisual(
         bengali ? 'শুনছি…' : 'Listening…',
         bengali
-            ? 'স্বাভাবিকভাবে বলুন, শেষ হলে ছেড়ে দিন।'
-            : 'Speak naturally, then release.',
+            ? 'স্বাভাবিকভাবে বলুন, থামলে AI উত্তর দেবে।'
+            : 'Speak naturally; the AI replies when you pause.',
         Icons.mic_rounded,
         AppColors.cyan,
       );
