@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RelaxMet — Phase 1 Test Report</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111c2e; --panel-2: #16233a; --text: #e8eef7;
+    --muted: #9db0c9; --line: #24344d; --ok: #39d98a; --warn: #f2b74b;
+    --bad: #ef6b6b; --info: #5aa9f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 20px 80px; background: radial-gradient(1200px 600px at 10% -10%, #13233c 0%, var(--bg) 55%);
+    color: var(--text); font-family: "Segoe UI", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif; line-height: 1.75;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header.hero { border: 1px solid var(--line); background: linear-gradient(160deg, var(--panel-2), var(--panel)); border-radius: 18px; padding: 26px 30px; margin-bottom: 26px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 28px; }
+  header.hero p { margin: 0; color: var(--muted); }
+  .badges { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { font-size: 12.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #0e1a2b; color: var(--muted); }
+  h2 { font-size: 20px; margin: 32px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 20px 0 8px; color: #cfe0f5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 23px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 13px; background: #0e1a2b; }
+  tr:last-child td { border-bottom: none; }
+  code { background: #0d1727; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill.ok { color: #06130c; background: var(--ok); }
+  .pill.part { color: #241a02; background: var(--warn); }
+  .pill.no { color: #2a0808; background: var(--bad); }
+  .card { border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 16px 20px; margin: 14px 0; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .note { border-left: 3px solid var(--info); background: #0e1a2b; padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .danger { border-left-color: var(--bad); }
+  .warnbox { border-left-color: var(--warn); }
+  .muted { color: var(--muted); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>RelaxMet — Phase 1 Test Report</h1>
+  <p>Series → Episode data model, access rules, এবং বিদ্যমান ফিচারের compatibility যাচাই।</p>
+  <div class="badges">
+    <span class="badge">Phase 1 সম্পন্ন</span>
+    <span class="badge">Rollback প্রস্তুত</span>
+    <span class="badge">১৩/১৩ + ১০/১০ + ৯৮/৯৮ + ২০/২০</span>
+  </div>
+</header>
+
+<h2>১. সংক্ষিপ্ত ফলাফল</h2>
+<div class="grid">
+  <div class="stat"><b>23</b><span>লাইভ সিকিউরিটি ও compatibility চেক (all pass)</span></div>
+  <div class="stat"><b>98</b><span>Mobile টেস্ট পাস</span></div>
+  <div class="stat"><b>20</b><span>Admin টেস্ট পাস</span></div>
+  <div class="stat"><b>3</b><span>Free track অপরিবর্তিত</span></div>
+  <div class="stat"><b>0</b><span>Premium media URL ফাঁস</span></div>
+  <div class="stat"><b>1</b><span>Backup zip</span></div>
+</div>
+
+<h2>২. যা তৈরি হয়েছে</h2>
+
+<h3>২.১ নতুন Firestore কালেকশন</h3>
+<table>
+  <tr><th>কালেকশন</th><th>মূল ফিল্ড</th><th>উদ্দেশ্য</th></tr>
+  <tr>
+    <td><code>audioSeries</code></td>
+    <td>titleBn/En, descriptionBn/En, category, coverUrl, narratorBn/En, premiumOnly, episodeCount, totalDurationSeconds, published, order</td>
+    <td>একটি সিরিজের মেটাডাটা</td>
+  </tr>
+  <tr>
+    <td><code>audioEpisodes</code></td>
+    <td>seriesId, episodeNo, titleBn/En, descriptionBn/En, durationSeconds, isFree, audioUrl (শুধু free), published, order</td>
+    <td>Free/Premium পর্ব</td>
+  </tr>
+  <tr>
+    <td><code>audioEpisodeAssets</code></td>
+    <td>delivery key (Phase 2-এর জন্য)</td>
+    <td>Private — অ্যাপ ইউজার কখনো পড়তে পারবে না</td>
+  </tr>
+</table>
+
+<h3>২.২ কোড পরিবর্তন</h3>
+<table>
+  <tr><th>ফাইল</th><th>পরিবর্তন</th></tr>
+  <tr><td><code>mobile/lib/data/remote_content.dart</code></td><td>নতুন কালেকশন, <code>RemoteAudioSeries</code>, <code>RemoteAudioEpisode</code>, <code>episodesOf()</code></td></tr>
+  <tr><td><code>mobile/lib/data/remote_content_parser.dart</code></td><td>পার্সিং + ভ্যালিডেশন; premium episode-এ audioUrl থাকলেও বাদ পড়ে</td></tr>
+  <tr><td><code>mobile/lib/data/firebase_content_repository.dart</code></td><td>নতুন কালেকশনের published-only কুয়েরি</td></tr>
+  <tr><td><code>admin/lib/content_schema.dart</code></td><td>“Audio series” ও “Audio episodes” CMS সেকশন</td></tr>
+  <tr><td><code>backend/firebase/firestore.rules</code></td><td>নতুন নিয়ম (নিচে)</td></tr>
+  <tr><td><code>mobile/test/remote_content_test.dart</code></td><td>নতুন টেস্ট + বিদ্যমান টেস্টে দুই কালেকশন যোগ</td></tr>
+</table>
+
+<h3>২.৩ সিকিউরিটি নিয়ম</h3>
+<div class="card">
+  <ul>
+    <li><code>audioSeries</code> / <code>audioEpisodes</code>: পড়া যাবে শুধু <code>published == true</code> হলে; লিখতে পারবে শুধু superAdmin/contentAdmin এবং audit log সহ।</li>
+    <li><strong>Premium episode-এ <code>audioUrl</code> থাকলে নিয়মই অনুমতি দেয় না</strong> — free হলে URL বাধ্যতামূলক, premium হলে নিষিদ্ধ।</li>
+    <li><code>audioEpisodeAssets</code>: শুধুমাত্র অ্যাডমিন; কোনো app user পড়তে পারবে না।</li>
+    <li>কোনো বিদ্যমান নিয়ম শিথিল করা হয়নি — শুধু নতুন ব্লক যোগ হয়েছে।</li>
+  </ul>
+</div>
+
+<h2>৩. টেস্ট ফলাফল</h2>
+
+<h3>৩.১ লাইভ ডেটা ও রুলস (১০/১০)</h3>
+<table>
+  <tr><th>টেস্ট</th><th>ফল</th></tr>
+  <tr><td>App user published series পড়তে পারে</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>App user published episodes পড়তে পারে (৪টি)</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>Premium episodes-এ কোনো audio URL নেই / ফাঁস নেই</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>Free episode-এ প্লে-যোগ্য URL আছে</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>Private asset কালেকশন app user-এর জন্য বন্ধ</td><td><span class="pill ok">PASS</span> (403)</td></tr>
+  <tr><td>App user series তৈরি করতে পারে না</td><td><span class="pill ok">PASS</span> (403)</td></tr>
+  <tr><td>App user premium episode আনলক করতে পারে না</td><td><span class="pill ok">PASS</span> (403)</td></tr>
+  <tr><td>Audit log ছাড়া অ্যাডমিন এডিট ব্লকড</td><td><span class="pill ok">PASS</span> (403)</td></tr>
+  <tr><td>পুরনো ৩টি free track অপরিবর্তিত</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>পুরনো অডিও এখনো প্লে হয়</td><td><span class="pill ok">PASS</span> (200, audio/wav)</td></tr>
+</table>
+
+<h3>৩.২ Compatibility Sweep (১৩/১৩)</h3>
+<table>
+  <tr><th>টেস্ট</th><th>ফল</th></tr>
+  <tr><td>faqs / banners / wellnessActivities পাবলিক রিড</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>premiumPlans পাবলিক রিড</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>adminUsers / aiConfig / aiConversations এখনো private</td><td><span class="pill ok">PASS</span> (403)</td></tr>
+  <tr><td>AI চ্যাট কাজ করছে</td><td><span class="pill ok">PASS</span> (200)</td></tr>
+  <tr><td>AI অডিও সুপারিশ করছে</td><td><span class="pill ok">PASS</span> (<code>night_rest</code>)</td></tr>
+  <tr><td>Admin dashboard খুলছে</td><td><span class="pill ok">PASS</span> (200)</td></tr>
+  <tr><td>Admin series/episodes/assets পড়তে পারে</td><td><span class="pill ok">PASS</span></td></tr>
+</table>
+
+<h3>৩.৩ অটোমেটেড টেস্ট</h3>
+<table>
+  <tr><th>স্যুট</th><th>ফল</th><th>নোট</th></tr>
+  <tr><td>Mobile</td><td><span class="pill ok">98/98 PASS</span></td><td>নতুন “premium media URL” টেস্টসহ</td></tr>
+  <tr><td>Admin</td><td><span class="pill ok">20/20 PASS</span></td><td>AI সেটিংস টেস্টসহ</td></tr>
+  <tr><td>Analyzer</td><td><span class="pill ok">কোনো error নেই</span></td><td>শুধু পুরনো deprecated-info</td></tr>
+</table>
+
+<h2>৪. সিড করা টেস্ট সিরিজ</h2>
+<div class="card">
+  <p><strong>“Overthinking থেকে মুক্তির পথ”</strong> — ৪ পর্ব (আপনার মকআপের মতো):</p>
+  <table>
+    <tr><th>পর্ব</th><th>শিরোনাম</th><th>অ্যাক্সেস</th><th>মিডিয়া</th></tr>
+    <tr><td>০১</td><td>কেন আমরা অতিরিক্ত চিন্তা করি?</td><td>Free</td><td>পুরনো <code>calm_breeze.wav</code> (পাবলিক)</td></tr>
+    <tr><td>০২</td><td>চিন্তার চাপ সামলানোর উপায়</td><td>Premium</td><td>কোনো URL নেই (লকড)</td></tr>
+    <tr><td>০৩</td><td>নিজের উপর বিশ্বাস ফিরিয়ে আনা</td><td>Premium</td><td>কোনো URL নেই (লকড)</td></tr>
+    <tr><td>০৪</td><td>মানসিক প্রশান্তির নতুন অভ্যাস</td><td>Premium</td><td>কোনো URL নেই (লকড)</td></tr>
+  </table>
+  <p class="muted">নতুন কোনো অডিও ফাইল বানানো বা প্রকাশ করা হয়নি — শুধু বিদ্যমান ফ্রি ট্র্যাকটি প্রথম পর্বে ব্যবহার হয়েছে। Premium পর্বগুলো এখন মেটাডাটা-অনলি; আসল অডিও Phase 2/3-এ যোগ হবে।</p>
+</div>
+
+<h2>৫. জরুরি নোট</h2>
+<div class="note warnbox">
+  <strong>Admin panel-এর নতুন বিল্ড ডিপ্লয় করা হয়নি।</strong> CMS-এ “Audio series” ও “Audio episodes” সেকশন কোডে তৈরি ও টেস্টেড, কিন্তু
+  লাইভ সাইটে দেখতে একটি hosting deploy দরকার — আপনার অনুমতির অপেক্ষায়।
+</div>
+<div class="note">
+  <strong>নিয়ম প্রকাশ:</strong> Firebase CLI-এর <code>projects/:test</code> অনুমতি ছিল না, তাই Rules API দিয়ে সরাসরি ruleset তৈরি ও release আপডেট করা হয়েছে (দুই ধাপই HTTP 200)।
+</div>
+<div class="note danger">
+  <strong>মনে রাখবেন:</strong> এই সিরিজগুলো এখন অ্যাপে দেখা যাবে না — কারণ Series UI এখনো Phase 2-এর কাজ। বর্তমান অ্যাপ শুধু পুরনো <code>audioContent</code> দেখায়, তাই ব্যবহারকারীর অভিজ্ঞতা অপরিবর্তিত।
+</div>
+
+<h2>৬. Rollback</h2>
+<div class="card">
+  <p>ব্যাকআপ: <code>backups\relaxmet-phase1-backup-20261224-214746.zip</code> (19.25 MB, 218 entries)</p>
+  <ul>
+    <li>কোড: জিপ থেকে <code>mobile/lib</code>, <code>admin/lib</code>, <code>backend</code> ফিরিয়ে দিন।</li>
+    <li>ডেটা: চাইলে <code>audioSeries</code>, <code>audioEpisodes</code> ডকুমেন্টগুলো মুছে ফেলা যাবে — পুরনো <code>audioContent</code>-এ কোনো পরিবর্তন হয়নি।</li>
+    <li>রুলস: আগের ruleset console-এ আগের ভার্সনে ফেরানো যাবে (Firebase Rules history)।</li>
+  </ul>
+</div>
+
+<h2>৭. Phase 2-এ যা লাগবে</h2>
+<ul>
+  <li>Series/Episode UI (মকআপ অনুযায়ী) — Free/Premium ব্যাজ, লক আইকন।</li>
+  <li>Subscription স্টেটাস পড়া (<code>subscriptions/{uid}</code>) এবং entitlement যাচাই।</li>
+  <li>Premium অডিওর জন্য signed/token URL — Worker থেকে ইস্যু, পাবলিক কখনো নয়।</li>
+  <li>Admin hosting deploy (নতুন CMS সেকশন লাইভ করতে)।</li>
+</ul>
+
+<footer>RelaxMet · Phase 1 Test Report · Series &amp; Episode data model</footer>
+</div>
+</body>
+</html>

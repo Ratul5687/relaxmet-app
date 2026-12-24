@@ -14,3 +14,14 @@ export {
   reviewPrescription,
   updateOrderStatus,
 } from "./orders";
+
+export {
+  aiCompanion,
+  finishAiVoiceCall,
+  getAiCompanionAdminDashboard,
+  getAiCompanionStatus,
+  setAiUsageLimits,
+  startAiVoiceCall,
+  testAiGeminiConnection,
+  updateAiCompanionConfig,
+} from "./ai";

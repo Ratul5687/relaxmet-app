@@ -151,6 +151,63 @@ void main() {
     expect((plans.items.single as RemotePremiumPlan).priceCents, 49900);
   });
 
+  test('series episodes never ship a premium media URL', () {
+    Map<String, dynamic> series({bool published = true}) => {
+      'titleBn': 'Overthinking থেকে মুক্তির পথ',
+      'titleEn': 'Freedom from overthinking',
+      'category': 'overthinking',
+      'premiumOnly': false,
+      'episodeCount': 2,
+      'totalDurationSeconds': 120,
+      'published': published,
+      'order': 1,
+    };
+    Map<String, dynamic> episode({required bool free, String? url}) => {
+      'seriesId': 'overthinking_series',
+      'episodeNo': 1,
+      'titleBn': 'কেন আমরা অতিরিক্ত চিন্তা করি?',
+      'titleEn': 'Why do we overthink?',
+      'durationSeconds': 20,
+      'isFree': free,
+      'published': true,
+      'order': 1,
+      if (url != null) 'audioUrl': url,
+    };
+
+    final parsedSeries = RemoteContentParser.parse(
+      RemoteCollections.audioSeries,
+      [
+        RemoteDocument('overthinking_series', series()),
+        RemoteDocument('draft', series(published: false)),
+      ],
+    );
+    expect(parsedSeries.items, hasLength(1));
+
+    final parsedEpisodes = RemoteContentParser.parse(
+      RemoteCollections.audioEpisodes,
+      [
+        RemoteDocument(
+          'free',
+          episode(free: true, url: 'https://example.com/free.wav'),
+        ),
+        RemoteDocument(
+          'premium',
+          episode(free: false, url: 'https://example.com/leak.wav'),
+        ),
+        RemoteDocument('free-without-url', episode(free: true)),
+      ],
+    );
+    final episodes = parsedEpisodes.items.whereType<RemoteAudioEpisode>().toList();
+    expect(episodes, hasLength(2));
+    final free = episodes.singleWhere((item) => item.isFree);
+    final premium = episodes.singleWhere((item) => !item.isFree);
+    expect(free.audioUrl, 'https://example.com/free.wav');
+    expect(free.requiresSubscription, isFalse);
+    // Even when a document wrongly contains a URL, it never reaches the device.
+    expect(premium.audioUrl, isNull);
+    expect(premium.requiresSubscription, isTrue);
+  });
+
   test('activity, banner, and public settings validation is safe', () {
     final activity = {
       'titleBn': 'শ্বাস',
@@ -392,6 +449,8 @@ void main() {
       repo.emit(RemoteCollections.faqs, [RemoteDocument('faq', faq())]);
       for (final collection in [
         RemoteCollections.audioContent,
+        RemoteCollections.audioSeries,
+        RemoteCollections.audioEpisodes,
         RemoteCollections.wellnessActivities,
         RemoteCollections.banners,
         RemoteCollections.appSettings,

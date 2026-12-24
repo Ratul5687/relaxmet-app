@@ -233,6 +233,51 @@ service cloud.firestore {
         && validOrder(data.order);
     }
 
+    function validAudioSeries() {
+      let data = request.resource.data;
+      return requiredString(data.titleBn, 200)
+        && requiredString(data.titleEn, 200)
+        && optionalString(data.get('descriptionBn', ''), 3000)
+        && optionalString(data.get('descriptionEn', ''), 3000)
+        && data.category in ['motivation', 'sleep', 'relaxation', 'focus', 'overthinking']
+        && optionalString(data.get('narratorBn', ''), 200)
+        && optionalString(data.get('narratorEn', ''), 200)
+        && (!data.keys().hasAny(['coverUrl']) || data.coverUrl == ''
+            || (validUrl(data.coverUrl) && requiredString(data.coverUrl, 2048)))
+        && data.premiumOnly is bool
+        && data.episodeCount is int
+        && data.episodeCount >= 0
+        && data.episodeCount <= 10000
+        && data.totalDurationSeconds is int
+        && data.totalDurationSeconds >= 0
+        && data.totalDurationSeconds <= 8640000
+        && data.published is bool
+        && validOrder(data.order);
+    }
+
+    // Premium episodes must never carry a public file URL: only free episodes
+    // may reference a public HTTPS audio file.
+    function validAudioEpisode() {
+      let data = request.resource.data;
+      return requiredString(data.seriesId, 128)
+        && data.episodeNo is int
+        && data.episodeNo >= 1
+        && data.episodeNo <= 10000
+        && requiredString(data.titleBn, 200)
+        && requiredString(data.titleEn, 200)
+        && optionalString(data.get('descriptionBn', ''), 3000)
+        && optionalString(data.get('descriptionEn', ''), 3000)
+        && data.durationSeconds is int
+        && data.durationSeconds > 0
+        && data.durationSeconds <= 86400
+        && data.isFree is bool
+        && (data.isFree == true
+            ? (requiredString(data.audioUrl, 2048) && validUrl(data.audioUrl))
+            : (!data.keys().hasAny(['audioUrl']) || data.audioUrl == ''))
+        && data.published is bool
+        && validOrder(data.order);
+    }
+
     function validPremiumPlan() {
       let data = request.resource.data;
       return requiredString(data.titleBn, 200)
@@ -536,11 +581,25 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isSuperAdmin() || isSupportAdmin();
       allow update: if isSuperAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'adminNote', 'auditId', 'updatedAt', 'updatedBy'
+          'status', 'adminNote', 'auditId', 'updatedAt', 'updatedBy',
+          'planId', 'startAt', 'expiryAt', 'paymentStatus', 'paymentMethod',
+          'transactionId', 'priceCents', 'currency', 'provider',
+          'providerReference', 'source', 'cancelledAt'
         ])
         && request.resource.data.status in ['free', 'active', 'pastDue', 'cancelled', 'expired']
+        && (!request.resource.data.keys().hasAny(['expiryAt'])
+            || request.resource.data.expiryAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['priceCents'])
+            || request.resource.data.priceCents is int)
         && validWrite('subscriptions', userId);
       allow create, delete: if false;
+    }
+
+    // Single-use nonces for premium audio links are written by the Worker with
+    // service-account credentials only.
+    match /mediaNonces/{nonceId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
     }
 
     match /moodEntries/{entryId} {
@@ -773,6 +832,32 @@ service cloud.firestore {
       }
     }
 
+    match /aiConfig/{documentId} {
+      // Runtime configuration and all provider state are Admin SDK only.
+      allow read, write: if false;
+    }
+
+    match /aiMetrics/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /aiErrors/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /aiVoiceCalls/{callId} {
+      allow read, write: if false;
+    }
+
+    match /aiAdminState/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /aiUsage/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin();
+      allow write: if false;
+    }
+
     match /professionals/{professionalId} {
       allow get: if (isPublicProfessional(resource.data)
           && resource.data.verifiedBy is string
@@ -829,6 +914,30 @@ service cloud.firestore {
         && validCreate('audioContent', contentId);
       allow update: if canManageContent() && validAudio()
         && validUpdate('audioContent', contentId);
+      allow delete: if false;
+    }
+
+    match /audioSeries/{seriesId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validAudioSeries()
+        && validCreate('audioSeries', seriesId);
+      allow update: if canManageContent() && validAudioSeries()
+        && validUpdate('audioSeries', seriesId);
+      allow delete: if false;
+    }
+
+    match /audioEpisodes/{episodeId} {
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validAudioEpisode()
+        && validCreate('audioEpisodes', episodeId);
+      allow update: if canManageContent() && validAudioEpisode()
+        && validUpdate('audioEpisodes', episodeId);
+      allow delete: if false;
+    }
+
+    // Private delivery keys for premium audio: never readable by app users.
+    match /audioEpisodeAssets/{episodeId} {
+      allow read, create, update: if canManageContent();
       allow delete: if false;
     }
 

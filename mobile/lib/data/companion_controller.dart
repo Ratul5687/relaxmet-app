@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'ai_companion_service.dart';
 import 'local_store.dart';
 
 enum CompanionAuthor { user, companion }
@@ -14,6 +15,7 @@ class CompanionMessage {
     required this.text,
     required this.createdAt,
     this.crisis = false,
+    this.offline = false,
   });
 
   final String id;
@@ -23,6 +25,7 @@ class CompanionMessage {
 
   /// A companion reply that carries emergency guidance.
   final bool crisis;
+  final bool offline;
 
   bool get isUser => author == CompanionAuthor.user;
 
@@ -32,6 +35,7 @@ class CompanionMessage {
     'text': text,
     'createdAt': createdAt.toIso8601String(),
     'crisis': crisis,
+    'offline': offline,
   };
 
   static CompanionMessage? fromJson(Object? value) {
@@ -50,14 +54,36 @@ class CompanionMessage {
           DateTime.tryParse(value['createdAt'] as String? ?? '') ??
           DateTime.now(),
       crisis: value['crisis'] == true,
+      offline: value['offline'] != false,
     );
   }
 }
 
+enum CompanionAvailability {
+  offlineOnly,
+  checking,
+  consentRequired,
+  available,
+  setupRequired,
+  disabled,
+  maintenance,
+  unavailable,
+}
+
+typedef AiCompanionServiceLoader = Future<AiCompanionGateway> Function();
+
 class CompanionController extends ChangeNotifier {
-  CompanionController({required LocalStore store, DateTime Function()? clock})
-    : _store = store,
-      _clock = clock ?? DateTime.now;
+  CompanionController({
+    required LocalStore store,
+    DateTime Function()? clock,
+    AiCompanionGateway? service,
+    AiCompanionServiceLoader? serviceLoader,
+    Future<bool> Function()? profileResetter,
+  }) : _store = store,
+       _clock = clock ?? DateTime.now,
+       _service = service,
+       _serviceLoader = serviceLoader,
+       _profileResetter = profileResetter;
 
   factory CompanionController.preview({
     LocalStore? store,
@@ -72,28 +98,58 @@ class CompanionController extends ChangeNotifier {
   }
 
   static const storageKey = 'companion_messages_v1';
-
-  /// The chat is stored locally only, with a bounded size.
+  static const conversationKey = 'companion_conversation_v1';
+  static const consentKey = 'ai_cloud_consent_v1';
   static const maxMessages = 200;
 
   final LocalStore _store;
   final DateTime Function() _clock;
+  final AiCompanionServiceLoader? _serviceLoader;
+  final Future<bool> Function()? _profileResetter;
   final List<CompanionMessage> _messages = [];
+  final List<AiConversationSummary> _conversations = [];
 
+  AiCompanionGateway? _service;
+  AiAvailability? _availability;
+  CompanionAvailability _status = CompanionAvailability.offlineOnly;
   bool _isLoading = true;
   bool _isSending = false;
+  bool _historyLoading = false;
   bool _persistenceFailed = false;
+  bool _cloudConsent = false;
+  String _conversationId = '';
+  String? _lastError;
+  String? _recommendedAudioCategory;
+  String? _recommendedAudioId;
   int _turn = 0;
   int _sequence = 0;
 
   bool get isLoading => _isLoading;
   bool get isSending => _isSending;
+  bool get isHistoryLoading => _historyLoading;
   bool get persistenceFailed => _persistenceFailed;
+  bool get hasRemoteService => _service != null || _serviceLoader != null;
 
+  /// Cloud chat, memory, and voice stay off until the user explicitly agrees.
+  bool get cloudConsent => _cloudConsent;
+  bool get canUseVoice =>
+      _cloudConsent && _availability?.voiceAvailable == true;
+  bool get audioRecommendationsEnabled =>
+      _availability?.audioRecommendationsEnabled == true;
+  int get maxVoiceDurationSeconds =>
+      _availability?.maxVoiceDurationSeconds ?? 300;
+  String get activeConversationId => _conversationId;
+  String? get lastError => _lastError;
+  String? get recommendedAudioCategory => _recommendedAudioCategory;
+
+  /// A real published track id resolved by the backend from the live catalog.
+  String? get recommendedAudioId => _recommendedAudioId;
+  CompanionAvailability get availability => _status;
+  AiCompanionGateway? get aiService => _service;
   List<CompanionMessage> get messages => List.unmodifiable(_messages);
-
+  List<AiConversationSummary> get conversations =>
+      List.unmodifiable(_conversations);
   bool get isEmpty => _messages.isEmpty;
-
   bool get hasCrisisWarning => _messages.any((message) => message.crisis);
 
   Future<void> initialize() async {
@@ -114,21 +170,195 @@ class CompanionController extends ChangeNotifier {
         _messages.clear();
       }
     }
+    _conversationId = _store.getString(conversationKey) ?? '';
+    _cloudConsent = _store.getString(consentKey) == 'true';
     _isLoading = false;
+    notifyListeners();
+    if (hasRemoteService) {
+      await _resetForNewProfile();
+      await refreshAvailability();
+    }
+  }
+
+  /// Drops the previous local profile's chat when the signed-in profile differs,
+  /// so one profile never sees another profile's private cloud conversation.
+  Future<void> _resetForNewProfile() async {
+    final resetter = _profileResetter;
+    if (resetter == null) return;
+    try {
+      if (!await resetter()) return;
+      _messages.clear();
+      _conversationId = '';
+      _recommendedAudioId = null;
+      _recommendedAudioCategory = null;
+      await _persist();
+      notifyListeners();
+    } catch (_) {
+      // Never block the companion on a local identity check.
+    }
+  }
+
+  Future<AiCompanionGateway?> _ensureService() async {
+    final existing = _service;
+    if (existing != null) return existing;
+    final loader = _serviceLoader;
+    if (loader == null) return null;
+    _service = await loader();
+    return _service;
+  }
+
+  Future<void> refreshAvailability() async {
+    if (!hasRemoteService) return;
+    _status = CompanionAvailability.checking;
+    _lastError = null;
+    notifyListeners();
+    try {
+      final service = await _ensureService();
+      final value = await service!.getAvailability();
+      _availability = value;
+      _status = _statusFor(value);
+      await _loadConversationList();
+    } on AiCompanionFailure catch (failure) {
+      _status = switch (failure.kind) {
+        AiFailureKind.setupRequired => CompanionAvailability.setupRequired,
+        AiFailureKind.disabled => CompanionAvailability.disabled,
+        AiFailureKind.maintenance => CompanionAvailability.maintenance,
+        _ => CompanionAvailability.unavailable,
+      };
+      _lastError = failure.detail;
+    } catch (_) {
+      _status = CompanionAvailability.unavailable;
+    }
     notifyListeners();
   }
 
-  /// Sends a message and appends an immediate rule-based supportive reply.
-  ///
-  /// This is an offline guide, not a language model: it never diagnoses,
-  /// prescribes medicine, or claims to be a real person.
+  CompanionAvailability _statusFor(AiAvailability value) {
+    if (value.maintenanceMode) return CompanionAvailability.maintenance;
+    if (!value.configured) return CompanionAvailability.setupRequired;
+    if (!value.textAvailable) return CompanionAvailability.disabled;
+    return _cloudConsent
+        ? CompanionAvailability.available
+        : CompanionAvailability.consentRequired;
+  }
+
+  /// Grants consent for cloud replies, private message history, and memory.
+  Future<void> grantCloudConsent() async {
+    _cloudConsent = true;
+    try {
+      await _store.setString(consentKey, 'true');
+    } catch (_) {
+      // Consent still applies to this session; the prompt returns next launch.
+    }
+    final value = _availability;
+    _status = value == null
+        ? CompanionAvailability.checking
+        : _statusFor(value);
+    notifyListeners();
+    if (value == null) await refreshAvailability();
+  }
+
+  /// Revokes consent. Existing cloud history is untouched but no longer used.
+  Future<void> revokeCloudConsent() async {
+    _cloudConsent = false;
+    try {
+      await _store.remove(consentKey);
+    } catch (_) {
+      // The in-session revocation is still enforced.
+    }
+    if (_status == CompanionAvailability.available) {
+      _status = CompanionAvailability.consentRequired;
+    }
+    notifyListeners();
+  }
+
+  Future<void> refreshHistory() async {
+    try {
+      await _ensureService();
+      await _loadConversationList();
+    } on AiCompanionFailure catch (failure) {
+      _lastError = failure.detail;
+      _historyLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadConversationList() async {
+    final service = _service;
+    if (service == null) return;
+    _historyLoading = true;
+    notifyListeners();
+    try {
+      final items = await service.listConversations();
+      _conversations
+        ..clear()
+        ..addAll(items);
+    } on AiCompanionFailure catch (failure) {
+      _lastError = failure.detail;
+    } finally {
+      _historyLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> openConversation(String conversationId) async {
+    if (_isSending || conversationId.isEmpty) return;
+    final service = await _ensureService();
+    if (service == null) return;
+    _isLoading = true;
+    _lastError = null;
+    notifyListeners();
+    try {
+      final stored = await service.loadConversation(conversationId);
+      _messages
+        ..clear()
+        ..addAll(
+          stored.map(
+            (message) => CompanionMessage(
+              id: message.id,
+              author: message.isUser
+                  ? CompanionAuthor.user
+                  : CompanionAuthor.companion,
+              text: message.text,
+              createdAt: message.createdAt,
+            ),
+          ),
+        );
+      _conversationId = conversationId;
+      _recommendedAudioCategory = null;
+      _recommendedAudioId = _latestStoredAudioId(stored);
+      await _persist();
+    } on AiCompanionFailure catch (failure) {
+      _lastError = failure.detail;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> startNewConversation() async {
+    if (_isSending) return;
+    _messages.clear();
+    _conversationId = '';
+    _turn = 0;
+    _recommendedAudioCategory = null;
+    _recommendedAudioId = null;
+    _lastError = null;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Uses the authenticated Gemini backend when available. The prepared guide
+  /// remains an explicitly labelled fallback for offline or disabled states.
   Future<void> send(String text, {required bool bengali}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _isSending) return;
-    final limited = trimmed.length > 1000
-        ? trimmed.substring(0, 1000)
+    final limited = trimmed.length > 4000
+        ? trimmed.substring(0, 4000)
         : trimmed;
     _isSending = true;
+    _lastError = null;
+    _recommendedAudioCategory = null;
+    _recommendedAudioId = null;
 
     try {
       _append(
@@ -141,16 +371,53 @@ class CompanionController extends ChangeNotifier {
       );
       notifyListeners();
 
-      final reply = _replyFor(limited, bengali);
-      _append(
-        CompanionMessage(
-          id: _nextId(),
-          author: CompanionAuthor.companion,
-          text: reply.text,
-          createdAt: _clock(),
-          crisis: reply.crisis,
-        ),
-      );
+      var answeredByAi = false;
+      if (!isCrisisText(limited) &&
+          _status == CompanionAvailability.available) {
+        try {
+          final service = await _ensureService();
+          final response = await service!.send(
+            message: limited,
+            conversationId: _conversationId.isEmpty ? null : _conversationId,
+          );
+          _conversationId = response.conversationId;
+          _recommendedAudioId = response.audioTrackId;
+          _append(
+            CompanionMessage(
+              id: _nextId(),
+              author: CompanionAuthor.companion,
+              text: response.reply,
+              createdAt: _clock(),
+            ),
+          );
+          answeredByAi = true;
+        } on AiCompanionFailure catch (failure) {
+          _lastError = failure.detail;
+          _status = switch (failure.kind) {
+            AiFailureKind.setupRequired => CompanionAvailability.setupRequired,
+            AiFailureKind.disabled => CompanionAvailability.disabled,
+            AiFailureKind.maintenance => CompanionAvailability.maintenance,
+            _ => CompanionAvailability.unavailable,
+          };
+        }
+      }
+
+      if (!answeredByAi) {
+        final reply = _replyFor(limited, bengali);
+        _append(
+          CompanionMessage(
+            id: _nextId(),
+            author: CompanionAuthor.companion,
+            text: reply.text,
+            createdAt: _clock(),
+            crisis: reply.crisis,
+            offline: true,
+          ),
+        );
+      }
+      if (!answeredByAi && !isCrisisText(limited)) {
+        _recommendedAudioCategory = _audioCategoryFor(_topicFor(limited));
+      }
       _turn++;
       notifyListeners();
       await _persist();
@@ -162,17 +429,46 @@ class CompanionController extends ChangeNotifier {
 
   Future<void> clearHistory() async {
     if (_isSending) return;
-    _messages.clear();
-    _turn = 0;
-    notifyListeners();
+    final conversationId = _conversationId;
     try {
+      if (conversationId.isNotEmpty) {
+        final service = await _ensureService();
+        await service?.deleteConversation(conversationId);
+        _conversations.removeWhere((item) => item.id == conversationId);
+      }
       await _store.remove(storageKey);
+      await _store.remove(conversationKey);
       _persistenceFailed = false;
+      _messages.clear();
+      _conversationId = '';
+      _turn = 0;
+      _recommendedAudioCategory = null;
+      _recommendedAudioId = null;
+      _lastError = null;
+    } on AiCompanionFailure catch (failure) {
+      _lastError = failure.detail;
     } catch (_) {
       _persistenceFailed = true;
     }
     notifyListeners();
   }
+
+  static String? _latestStoredAudioId(List<AiStoredMessage> stored) {
+    for (final message in stored.reversed) {
+      if (!message.isUser && message.audioTrackId != null) {
+        return message.audioTrackId;
+      }
+    }
+    return null;
+  }
+
+  String _audioCategoryFor(_Topic topic) => switch (topic) {
+    _Topic.sleep => 'sleep',
+    _Topic.study => 'focus',
+    _Topic.stress || _Topic.anger => 'overthinking',
+    _Topic.happy || _Topic.thanks => 'motivation',
+    _ => 'relaxation',
+  };
 
   void _append(CompanionMessage message) {
     _messages.add(message);
@@ -192,6 +488,11 @@ class CompanionController extends ChangeNotifier {
         storageKey,
         jsonEncode(_messages.map((message) => message.toJson()).toList()),
       );
+      if (_conversationId.isEmpty) {
+        await _store.remove(conversationKey);
+      } else {
+        await _store.setString(conversationKey, _conversationId);
+      }
       _persistenceFailed = false;
     } catch (_) {
       // Keep the current session usable and make the unsaved state visible.

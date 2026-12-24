@@ -297,3 +297,58 @@ test("only authorized admins can upload public media and the public can read it"
     ref(publicStorage, "public-content/professionals/doctor-2/photo.jpg"),
   ));
 });
+
+test("AI configuration and usage are private and server controlled", async () => {
+  const ownerDb = environment.authenticatedContext("owner").firestore();
+  const otherDb = environment.authenticatedContext("other").firestore();
+  const adminDb = environment.authenticatedContext("content-admin").firestore();
+  await assertFails(getDoc(doc(adminDb, "aiConfig", "global")));
+  await assertFails(getDoc(doc(ownerDb, "aiConfig", "global")));
+  await assertFails(setDoc(doc(ownerDb, "aiConfig", "global"), {
+    dailyRequestLimit: 1000,
+  }));
+  for (const collectionName of ["aiMetrics", "aiErrors", "aiVoiceCalls", "aiAdminState"]) {
+    await assertFails(getDoc(doc(adminDb, collectionName, "global")));
+    await assertFails(getDoc(doc(ownerDb, collectionName, "global")));
+    await assertFails(setDoc(doc(ownerDb, collectionName, "global"), {
+      totalRequests: 1000,
+    }));
+  }
+  await assertFails(setDoc(doc(ownerDb, "aiUsage", "owner"), {
+    dailyRequestLimit: 1000,
+  }));
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "aiUsage", "owner"), {
+      userId: "owner",
+      dailyRequests: 1,
+    });
+  });
+  await assertSucceeds(getDoc(doc(ownerDb, "aiUsage", "owner")));
+  await assertFails(getDoc(doc(otherDb, "aiUsage", "owner")));
+  await assertFails(updateDoc(doc(ownerDb, "aiUsage", "owner"), {
+    dailyRequests: 0,
+  }));
+});
+
+test("AI conversations reject other users and client-written assistant replies", async () => {
+  const ownerDb = environment.authenticatedContext("owner").firestore();
+  const otherDb = environment.authenticatedContext("other").firestore();
+  await assertSucceeds(setDoc(doc(ownerDb, "aiConversations", "chat-1"), {
+    userId: "owner",
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(ownerDb, "aiConversations", "chat-1", "messages", "user-1"), {
+    userId: "owner",
+    role: "user",
+    content: "Hello",
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(ownerDb, "aiConversations", "chat-1", "messages", "assistant-1"), {
+    userId: "owner",
+    role: "assistant",
+    content: "Injected reply",
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(otherDb, "aiConversations", "chat-1")));
+  await assertFails(getDoc(doc(otherDb, "aiConversations", "chat-1", "messages", "user-1")));
+});

@@ -1,0 +1,85 @@
+# Deploys the RelaxMet Firebase backend (Cloud Functions, Firestore rules and
+# indexes). This workflow NEVER stores or prints API keys, and it never runs on
+# push: it must be started manually after the owner approves the deployment.
+#
+# One-time repository setup:
+#   Secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU  = service account JSON with
+#     Cloud Functions Admin, Firestore Admin, and Service Account User.
+#   Variable RELAXMET_ADMIN_EMAIL  = verified Gmail of the existing superAdmin.
+#     It is not a credential; it only restricts the AI settings screen.
+#   Secret GEMINI_API_KEY must already exist as a Firebase Functions secret:
+#     firebase functions:secrets:set GEMINI_API_KEY
+#   Optional: protect this job with a GitHub "production" environment that
+#     requires manual reviewers.
+name: Deploy Firebase backend (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY to confirm the backend deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run without explicit confirmation
+        if: inputs.confirm != 'DEPLOY'
+        run: |
+          echo "::error::Deployment not confirmed. Re-run and type DEPLOY."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install and verify functions
+        working-directory: backend/firebase/functions
+        run: |
+          npm ci
+          npm run build
+          node --test test/ai.test.js
+
+      - name: Write the non-secret admin email environment file
+        if: vars.RELAXMET_ADMIN_EMAIL != ''
+        working-directory: backend/firebase/functions
+        env:
+          ADMIN_EMAIL: ${{ vars.RELAXMET_ADMIN_EMAIL }}
+        run: |
+          printf 'RELAXMET_ADMIN_EMAIL=%s\n' "$ADMIN_EMAIL" > .env.monerbondhu-wellness
+          echo "Configured RELAXMET_ADMIN_EMAIL for the AI settings gate."
+
+      - name: Explain a missing admin email instead of guessing one
+        if: vars.RELAXMET_ADMIN_EMAIL == ''
+        run: |
+          echo "RELAXMET_ADMIN_EMAIL is not set. AI settings will stay disabled."
+          echo "Add the repository variable and re-run to enable administrator access."
+
+      - name: Materialize Google credentials outside the checkout
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Deploy functions, rules, and indexes
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: |
+          npx --yes firebase-tools@latest deploy \
+            --only functions,firestore:rules,firestore:indexes \
+            --project monerbondhu-wellness --non-interactive
+
+      - name: Remove credentials
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/firebase-sa.json"
+          rm -f backend/firebase/functions/.env.monerbondhu-wellness

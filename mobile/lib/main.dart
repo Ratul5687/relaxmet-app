@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'data/ai_companion_service.dart';
 import 'data/app_state.dart';
 import 'data/audio_controller.dart';
 import 'data/audio_playback.dart';
@@ -21,7 +22,13 @@ Future<void> main() async {
   final state = AppState.local(store);
   final moods = MoodController(store: store);
   final audio = AudioController(store: store, playback: AudioPlayersPlayback());
-  final companion = CompanionController(store: store);
+  final companion = CompanionController(
+    store: store,
+    serviceLoader: AiCompanionService.instance,
+    profileResetter: () => AiCompanionService.resetProfileScope(
+      state.isGuest ? 'guest' : (state.email ?? 'guest'),
+    ),
+  );
   final wellness = WellnessController(store: store);
   final pharmacy = PharmacyController(store: store);
   final remote = FirebaseConfig.isConfigured

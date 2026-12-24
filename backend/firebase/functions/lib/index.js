@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateOrderStatus = exports.reviewPrescription = exports.registerPrescription = exports.createOrder = exports.setSubscriptionStatus = exports.setAppSetting = exports.setAdminRoles = exports.savePharmacyPartner = exports.saveMedicine = exports.reviewProfessional = exports.recordNotification = void 0;
+exports.updateAiCompanionConfig = exports.testAiGeminiConnection = exports.startAiVoiceCall = exports.setAiUsageLimits = exports.getAiCompanionStatus = exports.getAiCompanionAdminDashboard = exports.finishAiVoiceCall = exports.aiCompanion = exports.updateOrderStatus = exports.reviewPrescription = exports.registerPrescription = exports.createOrder = exports.setSubscriptionStatus = exports.setAppSetting = exports.setAdminRoles = exports.savePharmacyPartner = exports.saveMedicine = exports.reviewProfessional = exports.recordNotification = void 0;
 var admin_1 = require("./admin");
 Object.defineProperty(exports, "recordNotification", { enumerable: true, get: function () { return admin_1.recordNotification; } });
 Object.defineProperty(exports, "reviewProfessional", { enumerable: true, get: function () { return admin_1.reviewProfessional; } });
@@ -14,4 +14,13 @@ Object.defineProperty(exports, "createOrder", { enumerable: true, get: function 
 Object.defineProperty(exports, "registerPrescription", { enumerable: true, get: function () { return orders_1.registerPrescription; } });
 Object.defineProperty(exports, "reviewPrescription", { enumerable: true, get: function () { return orders_1.reviewPrescription; } });
 Object.defineProperty(exports, "updateOrderStatus", { enumerable: true, get: function () { return orders_1.updateOrderStatus; } });
+var ai_1 = require("./ai");
+Object.defineProperty(exports, "aiCompanion", { enumerable: true, get: function () { return ai_1.aiCompanion; } });
+Object.defineProperty(exports, "finishAiVoiceCall", { enumerable: true, get: function () { return ai_1.finishAiVoiceCall; } });
+Object.defineProperty(exports, "getAiCompanionAdminDashboard", { enumerable: true, get: function () { return ai_1.getAiCompanionAdminDashboard; } });
+Object.defineProperty(exports, "getAiCompanionStatus", { enumerable: true, get: function () { return ai_1.getAiCompanionStatus; } });
+Object.defineProperty(exports, "setAiUsageLimits", { enumerable: true, get: function () { return ai_1.setAiUsageLimits; } });
+Object.defineProperty(exports, "startAiVoiceCall", { enumerable: true, get: function () { return ai_1.startAiVoiceCall; } });
+Object.defineProperty(exports, "testAiGeminiConnection", { enumerable: true, get: function () { return ai_1.testAiGeminiConnection; } });
+Object.defineProperty(exports, "updateAiCompanionConfig", { enumerable: true, get: function () { return ai_1.updateAiCompanionConfig; } });
 //# sourceMappingURL=index.js.map

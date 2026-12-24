@@ -1,0 +1,24 @@
+name = "relaxmet-ai"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# The Worker runs on the Cloudflare free plan: no billing account is required.
+[vars]
+FIREBASE_PROJECT_ID = "monerbondhu-wellness"
+RELAXMET_ADMIN_EMAIL = "sarowar.aipro71@gmail.com"
+
+[observability]
+enabled = true
+
+# Encrypted audio for premium episodes lives in KV, never in the public assets
+# folder, so a premium file has no permanent public URL.
+[[kv_namespaces]]
+binding = "MEDIA"
+id = "049e40e765e442649347943a058418fc"
+
+# The free RelaxMet audio tracks are served as static Worker assets, because the
+# Firebase project has no Storage bucket. Audio URLs therefore point at
+# https://relaxmet-ai.<subdomain>.workers.dev/audio/<file>.
+[assets]
+directory = "./public"
+binding = "ASSETS"

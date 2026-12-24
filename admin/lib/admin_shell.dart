@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'ai_companion_settings_page.dart';
 import 'app_theme.dart';
 import 'auth.dart';
 import 'brand.dart';
@@ -24,6 +25,7 @@ class _AdminShellState extends State<AdminShell> {
   static const _customSections = <String, String>{
     'appointments-board': 'Appointments board',
     'doctors-board': 'Doctors',
+    'ai-companion-settings': 'AI Companion Settings',
   };
 
   @override
@@ -33,21 +35,30 @@ class _AdminShellState extends State<AdminShell> {
         .where((schema) => schema.canRead(session.roles))
         .toList();
     final customIds = _customSectionIds(session);
-    final selectedIsAvailable = _selectedId == 'dashboard' ||
+    final selectedIsAvailable =
+        _selectedId == 'dashboard' ||
         customIds.contains(_selectedId) ||
         sections.any((section) => section.id == _selectedId);
     if (!selectedIsAvailable) _selectedId = 'dashboard';
     final selectedSchema = sections
         .where((section) => section.id == _selectedId)
         .firstOrNull;
-    final title = _customSections[_selectedId] ?? selectedSchema?.title ?? 'Platform overview';
+    final title =
+        _customSections[_selectedId] ??
+        selectedSchema?.title ??
+        'Platform overview';
 
     final Widget body = switch (_selectedId) {
       'appointments-board' => const AppointmentsPage(),
       'doctors-board' => const DoctorsPage(),
-      _ => selectedSchema == null
-          ? const DashboardPage()
-          : ContentPage(key: ValueKey(selectedSchema.id), schema: selectedSchema),
+      'ai-companion-settings' => const AiCompanionSettingsPage(),
+      _ =>
+        selectedSchema == null
+            ? const DashboardPage()
+            : ContentPage(
+                key: ValueKey(selectedSchema.id),
+                schema: selectedSchema,
+              ),
     };
 
     return LayoutBuilder(
@@ -139,9 +150,7 @@ class _AdminShellState extends State<AdminShell> {
                       ),
                     ),
                   ),
-                Expanded(
-                  child: SafeArea(top: false, child: body),
-                ),
+                Expanded(child: SafeArea(top: false, child: body)),
               ],
             ),
           ),
@@ -149,16 +158,20 @@ class _AdminShellState extends State<AdminShell> {
       },
     );
   }
+
   List<String> _customSectionIds(AdminSession session) {
     final roles = session.roles;
-    final canOperateAppointments = roles.contains(AdminRole.superAdmin) ||
+    final canOperateAppointments =
+        roles.contains(AdminRole.superAdmin) ||
         roles.contains(AdminRole.supportAdmin);
-    final canOperateDoctors = roles.contains(AdminRole.superAdmin) ||
+    final canOperateDoctors =
+        roles.contains(AdminRole.superAdmin) ||
         roles.contains(AdminRole.professionalVerifier) ||
         roles.contains(AdminRole.contentAdmin);
     return [
       if (canOperateAppointments) 'appointments-board',
       if (canOperateDoctors) 'doctors-board',
+      if (roles.contains(AdminRole.superAdmin)) 'ai-companion-settings',
     ];
   }
 }
@@ -220,12 +233,16 @@ class _NavigationPanel extends StatelessWidget {
               for (final id in customIds)
                 _NavigationItem(
                   id: id,
-                  title: id == 'appointments-board'
-                      ? 'Appointments board'
-                      : 'Doctors',
-                  icon: id == 'appointments-board'
-                      ? Icons.event_note_outlined
-                      : Icons.medical_services_outlined,
+                  title: switch (id) {
+                    'appointments-board' => 'Appointments board',
+                    'ai-companion-settings' => 'AI Companion Settings',
+                    _ => 'Doctors',
+                  },
+                  icon: switch (id) {
+                    'appointments-board' => Icons.event_note_outlined,
+                    'ai-companion-settings' => Icons.smart_toy_outlined,
+                    _ => Icons.medical_services_outlined,
+                  },
                   selected: selectedId == id,
                   onSelected: onSelected,
                 ),

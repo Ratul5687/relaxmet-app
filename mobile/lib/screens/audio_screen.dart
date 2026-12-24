@@ -6,10 +6,12 @@ import '../core/theme.dart';
 import '../data/app_state.dart';
 import '../data/audio_catalog.dart';
 import '../data/audio_controller.dart';
+import '../data/remote_content.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/audio_art.dart';
 import '../widgets/remote_content_status.dart';
 import 'audio_player_screen.dart';
+import 'series_detail_screen.dart';
 
 typedef _AudioLibrarySnapshot = ({
   String? currentId,
@@ -22,7 +24,9 @@ typedef _AudioLibrarySnapshot = ({
 });
 
 class AudioScreen extends StatefulWidget {
-  const AudioScreen({super.key});
+  const AudioScreen({super.key, this.initialCategory});
+
+  final AudioCategory? initialCategory;
 
   @override
   State<AudioScreen> createState() => _AudioScreenState();
@@ -33,6 +37,12 @@ class _AudioScreenState extends State<AudioScreen> {
   AudioCategory? _category;
   String _query = '';
   bool _openingPlayer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.initialCategory;
+  }
 
   @override
   void dispose() {
@@ -99,6 +109,9 @@ class _AudioScreenState extends State<AudioScreen> {
       remoteContentOrNull(context)?.content.settings.featuredAudioId,
     );
     final browsingAll = _category == null && _query.isEmpty;
+    final series =
+        remoteContentOrNull(context)?.content.audioSeries ??
+        const <RemoteAudioSeries>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -181,11 +194,39 @@ class _AudioScreenState extends State<AudioScreen> {
                 const SizedBox(height: 24),
               ] else
                 const SizedBox(height: 16),
+              if (browsingAll && series.isNotEmpty) ...[
+                SectionHeading(
+                  title: context.tr('সিরিজ', 'Series'),
+                  actionLabel: '${series.length}',
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 168,
+                  child: ListView.separated(
+                    key: const Key('audio-series-list'),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: series.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final item = series[index];
+                      return _SeriesCard(
+                        series: item,
+                        bengali: bengali,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SeriesDetailScreen(series: item),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
               SectionHeading(
                 title: context.tr('জনপ্রিয় অডিও', 'Popular audio'),
                 actionLabel: tracks.length == 1 ? '1' : '${tracks.length}',
-              ),
-              const SizedBox(height: 10),
+              ),              const SizedBox(height: 10),
               if (tracks.isEmpty)
                 _EmptyResult(query: _query)
               else
@@ -693,6 +734,80 @@ class _NoticeBanner extends StatelessWidget {
             visualDensity: VisualDensity.compact,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SeriesCard extends StatelessWidget {
+  const _SeriesCard({
+    required this.series,
+    required this.bengali,
+    required this.onTap,
+  });
+
+  final RemoteAudioSeries series;
+  final bool bengali;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final premiumCount = series.premiumOnly;
+    return SizedBox(
+      width: 210,
+      child: GlassPanel(
+        padding: const EdgeInsets.all(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: LinearGradient(
+                        colors: categoryGradient(series.category),
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Icon(
+                      categoryIcon(series.category),
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (premiumCount)
+                    const Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 18,
+                      color: AppColors.lavender,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                bengali ? series.titleBn : series.titleEn,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const Spacer(),
+              Text(
+                '${series.episodeCount} ${bengali ? 'পর্ব' : 'episodes'}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

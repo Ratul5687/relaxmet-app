@@ -172,6 +172,27 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Text(busy ? 'Signing in…' : 'Sign in'),
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            key: const Key('login-google'),
+                            onPressed: busy
+                                ? null
+                                : () => _signInWithGoogle(session),
+                            icon: const Icon(Icons.account_circle_outlined),
+                            label: const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: Text('Continue with Google'),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Google sign-in uses Firebase OAuth. RelaxMet never receives your Google password.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AdminColors.muted,
+                              fontSize: 11,
+                            ),
+                          ),
                           const SizedBox(height: 22),
                           const Divider(),
                           const SizedBox(height: 12),
@@ -202,6 +223,12 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _signInWithGoogle(AdminSession session) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await session.signInWithGoogle();
+    if (mounted) _password.clear();
   }
 
   Future<void> _signIn(AdminSession session) async {
@@ -373,12 +400,18 @@ class _ForcePasswordChangeScreenState extends State<ForcePasswordChangeScreen> {
                     children: [
                       const Text(
                         'Set your own password',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       const Text(
                         'You signed in with a temporary password. Choose a private password of at least 12 characters to unlock the admin console.',
-                        style: TextStyle(color: AdminColors.muted, height: 1.45),
+                        style: TextStyle(
+                          color: AdminColors.muted,
+                          height: 1.45,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       TextFormField(
@@ -386,7 +419,9 @@ class _ForcePasswordChangeScreenState extends State<ForcePasswordChangeScreen> {
                         controller: _password,
                         obscureText: true,
                         enabled: !_busy,
-                        decoration: const InputDecoration(labelText: 'New password'),
+                        decoration: const InputDecoration(
+                          labelText: 'New password',
+                        ),
                         validator: (value) => (value?.length ?? 0) >= 12
                             ? null
                             : 'Use at least 12 characters.',
@@ -397,7 +432,9 @@ class _ForcePasswordChangeScreenState extends State<ForcePasswordChangeScreen> {
                         controller: _confirmation,
                         obscureText: true,
                         enabled: !_busy,
-                        decoration: const InputDecoration(labelText: 'Confirm new password'),
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm new password',
+                        ),
                         validator: (value) => value == _password.text
                             ? null
                             : 'The two passwords do not match.',
@@ -405,7 +442,10 @@ class _ForcePasswordChangeScreenState extends State<ForcePasswordChangeScreen> {
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
-                          child: Text(_error!, style: const TextStyle(color: AdminColors.coral)),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(color: AdminColors.coral),
+                          ),
                         ),
                       const SizedBox(height: 20),
                       FilledButton(
@@ -413,11 +453,15 @@ class _ForcePasswordChangeScreenState extends State<ForcePasswordChangeScreen> {
                         onPressed: _busy ? null : _change,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(_busy ? 'Updating…' : 'Save password and continue'),
+                          child: Text(
+                            _busy ? 'Updating…' : 'Save password and continue',
+                          ),
                         ),
                       ),
                       TextButton(
-                        onPressed: _busy ? null : () => context.read<AdminSession>().signOut(),
+                        onPressed: _busy
+                            ? null
+                            : () => context.read<AdminSession>().signOut(),
                         child: const Text('Sign out'),
                       ),
                     ],

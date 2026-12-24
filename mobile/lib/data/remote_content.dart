@@ -16,6 +16,8 @@ abstract final class RemoteCollections {
   static const professionals = 'professionals';
   static const availabilitySlots = 'availabilitySlots';
   static const audioContent = 'audioContent';
+  static const audioSeries = 'audioSeries';
+  static const audioEpisodes = 'audioEpisodes';
   static const premiumPlans = 'premiumPlans';
   static const wellnessActivities = 'wellnessActivities';
   static const banners = 'banners';
@@ -26,6 +28,8 @@ abstract final class RemoteCollections {
     professionals,
     availabilitySlots,
     audioContent,
+    audioSeries,
+    audioEpisodes,
     premiumPlans,
     wellnessActivities,
     banners,
@@ -302,6 +306,76 @@ class RemoteAppSettings {
 }
 
 @immutable
+class RemoteAudioSeries {
+  const RemoteAudioSeries({
+    required this.id,
+    required this.titleBn,
+    required this.titleEn,
+    required this.category,
+    required this.premiumOnly,
+    required this.episodeCount,
+    required this.order,
+    this.descriptionBn,
+    this.descriptionEn,
+    this.coverUrl,
+    this.narratorBn,
+    this.narratorEn,
+    this.totalDurationSeconds = 0,
+  });
+
+  final String id;
+  final String titleBn;
+  final String titleEn;
+  final AudioCategory category;
+  final bool premiumOnly;
+  final int episodeCount;
+  final int order;
+  final String? descriptionBn;
+  final String? descriptionEn;
+  final String? coverUrl;
+  final String? narratorBn;
+  final String? narratorEn;
+  final int totalDurationSeconds;
+
+  Duration get totalDuration => Duration(seconds: totalDurationSeconds);
+}
+
+/// One episode of a series. Premium episodes deliberately carry no public media
+/// URL: the file never reaches the device until an entitlement check issues it.
+@immutable
+class RemoteAudioEpisode {
+  const RemoteAudioEpisode({
+    required this.id,
+    required this.seriesId,
+    required this.episodeNo,
+    required this.titleBn,
+    required this.titleEn,
+    required this.duration,
+    required this.isFree,
+    required this.order,
+    this.descriptionBn,
+    this.descriptionEn,
+    this.audioUrl,
+  });
+
+  final String id;
+  final String seriesId;
+  final int episodeNo;
+  final String titleBn;
+  final String titleEn;
+  final Duration duration;
+  final bool isFree;
+  final int order;
+  final String? descriptionBn;
+  final String? descriptionEn;
+
+  /// Present for free episodes only.
+  final String? audioUrl;
+
+  bool get requiresSubscription => !isFree;
+}
+
+@immutable
 class RemoteContentData {
   const RemoteContentData(this.collections);
 
@@ -314,6 +388,18 @@ class RemoteContentData {
   List<RemoteAvailabilitySlot> get availabilitySlots =>
       _typed(RemoteCollections.availabilitySlots);
   List<AudioTrack> get audio => _typed(RemoteCollections.audioContent);
+  List<RemoteAudioSeries> get audioSeries =>
+      _typed(RemoteCollections.audioSeries);
+  List<RemoteAudioEpisode> get audioEpisodes =>
+      _typed(RemoteCollections.audioEpisodes);
+
+  /// Episodes of one series in playback order.
+  List<RemoteAudioEpisode> episodesOf(String seriesId) {
+    final items = audioEpisodes.where((item) => item.seriesId == seriesId).toList()
+      ..sort((a, b) => a.episodeNo.compareTo(b.episodeNo));
+    return List<RemoteAudioEpisode>.unmodifiable(items);
+  }
+
   List<RemotePremiumPlan> get premiumPlans =>
       _typed(RemoteCollections.premiumPlans);
   List<WellnessActivity> get wellnessActivities =>

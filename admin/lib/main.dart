@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'admin_repository.dart';
 import 'admin_shell.dart';
+import 'ai_admin_repository.dart';
 import 'app_theme.dart';
 import 'auth.dart';
 import 'booking_repository.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   AdminRepository? repository;
   BookingRepository? bookingRepository;
   MediaUploader? mediaUploader;
+  AiAdminRepository? aiAdminRepository;
   String? configurationError;
   String? initializationError;
 
@@ -39,6 +41,7 @@ Future<void> main() async {
       repository = FirebaseAdminRepository(firestore);
       bookingRepository = FirebaseBookingRepository(firestore);
       mediaUploader = FirebaseMediaUploader(FirebaseStorage.instance);
+      aiAdminRepository = AiWorkerRepository();
     } catch (error) {
       initializationError =
           'Firebase could not be initialized. Verify the public web configuration and network access.\n\n$error';
@@ -51,6 +54,7 @@ Future<void> main() async {
       repository: repository,
       bookingRepository: bookingRepository,
       mediaUploader: mediaUploader,
+      aiAdminRepository: aiAdminRepository,
       configurationError: configurationError,
       initializationError: initializationError,
     ),
@@ -64,6 +68,7 @@ class AdminApp extends StatefulWidget {
     this.repository,
     this.bookingRepository,
     this.mediaUploader,
+    this.aiAdminRepository,
     this.mediaPicker,
     this.session,
     this.configurationError,
@@ -74,6 +79,7 @@ class AdminApp extends StatefulWidget {
   final AdminRepository? repository;
   final BookingRepository? bookingRepository;
   final MediaUploader? mediaUploader;
+  final AiAdminRepository? aiAdminRepository;
   final MediaPicker? mediaPicker;
   final AdminSession? session;
   final String? configurationError;
@@ -122,6 +128,7 @@ class _AdminAppState extends State<AdminApp> {
         if (bookingRepository != null)
           Provider<BookingRepository>.value(value: bookingRepository),
         Provider<MediaUploader?>.value(value: widget.mediaUploader),
+        Provider<AiAdminRepository?>.value(value: widget.aiAdminRepository),
         Provider<MediaPicker>.value(
           value: widget.mediaPicker ?? FilePickerMediaPicker(),
         ),
@@ -166,9 +173,10 @@ class _AuthGate extends StatelessWidget {
       SessionStatus.checkingAccess => const _LoadingScreen(
         message: 'Verifying authentication and admin access…',
       ),
-      SessionStatus.authenticated => session.mustChangePassword
-          ? const ForcePasswordChangeScreen()
-          : const AdminShell(),
+      SessionStatus.authenticated =>
+        session.mustChangePassword
+            ? const ForcePasswordChangeScreen()
+            : const AdminShell(),
       SessionStatus.doctorPortal => const DoctorPortalScreen(),
       SessionStatus.unauthenticated ||
       SessionStatus.authenticating ||

@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monerbondhu_wellness/app.dart';
+import 'package:monerbondhu_wellness/data/ai_companion_service.dart';
 import 'package:monerbondhu_wellness/data/app_state.dart';
+import 'package:monerbondhu_wellness/data/audio_catalog.dart';
+import 'package:monerbondhu_wellness/data/audio_controller.dart';
 import 'package:monerbondhu_wellness/data/companion_controller.dart';
 import 'package:monerbondhu_wellness/data/local_store.dart';
 
@@ -47,6 +50,70 @@ class _ControllableStore implements LocalStore {
   Future<void> clear() async {
     values.clear();
   }
+}
+
+class FakeAiGateway implements AiCompanionGateway {
+  AiCompanionFailure? availabilityError;
+  String? lastMode;
+  String? lastConversationId;
+  String? audioTrackId = 'sleep_track_1';
+  int sendCalls = 0;
+  int deleteCalls = 0;
+  final List<String?> conversationIds = <String?>[];
+
+  @override
+  Future<AiAvailability> getAvailability() async {
+    final error = availabilityError;
+    if (error != null) throw error;
+    return const AiAvailability(
+      configured: true,
+      enabled: true,
+      textChatEnabled: true,
+      voiceCallEnabled: true,
+      audioRecommendationsEnabled: true,
+      maintenanceMode: false,
+      maxVoiceDurationSeconds: 300,
+      model: 'test-model',
+      reason: 'ok',
+    );
+  }
+
+  @override
+  Future<AiCompanionReply> send({
+    required String message,
+    String? conversationId,
+    String mode = 'text',
+  }) async {
+    sendCalls++;
+    lastMode = mode;
+    lastConversationId = conversationId;
+    conversationIds.add(conversationId);
+    return AiCompanionReply(
+      reply: 'A real Gemini reply',
+      conversationId: 'cloud-1',
+      audioTrackId: audioTrackId,
+    );
+  }
+
+  @override
+  Future<List<AiConversationSummary>> listConversations() async =>
+      const <AiConversationSummary>[];
+
+  @override
+  Future<List<AiStoredMessage>> loadConversation(String conversationId) async =>
+      const <AiStoredMessage>[];
+
+  @override
+  Future<void> deleteConversation(String conversationId) async {
+    deleteCalls++;
+  }
+
+  @override
+  Future<AiVoiceSession> startVoiceCall() async =>
+      const AiVoiceSession(callId: 'call-1', maxDurationSeconds: 300);
+
+  @override
+  Future<void> finishVoiceCall(String callId) async {}
 }
 
 void main() {
@@ -99,6 +166,96 @@ void main() {
     },
   );
 
+  test(
+    'available AI returns a real cloud reply and keeps its conversation ID',
+    () async {
+      final gateway = FakeAiGateway();
+      final controller = CompanionController(
+        store: MemoryStore(),
+        service: gateway,
+      );
+      await controller.initialize();
+      await controller.grantCloudConsent();
+
+      await controller.send('I feel stressed', bengali: false);
+
+      expect(controller.availability, CompanionAvailability.available);
+      expect(controller.messages.last.text, 'A real Gemini reply');
+      expect(controller.messages.last.offline, isFalse);
+      expect(controller.activeConversationId, 'cloud-1');
+      expect(controller.recommendedAudioId, 'sleep_track_1');
+      expect(gateway.lastMode, 'text');
+      expect(gateway.lastConversationId, isNull);
+    },
+  );
+
+  test('cloud AI stays off until the user consents', () async {
+    final gateway = FakeAiGateway();
+    final controller = CompanionController(
+      store: MemoryStore(),
+      service: gateway,
+    );
+    await controller.initialize();
+    expect(controller.availability, CompanionAvailability.consentRequired);
+
+    await controller.send('I feel stressed', bengali: false);
+
+    expect(gateway.sendCalls, 0);
+    expect(controller.messages.last.offline, isTrue);
+
+    await controller.grantCloudConsent();
+    await controller.send('I feel stressed', bengali: false);
+
+    expect(gateway.sendCalls, 1);
+    expect(controller.messages.last.offline, isFalse);
+
+    await controller.revokeCloudConsent();
+    expect(controller.availability, CompanionAvailability.consentRequired);
+    expect(controller.canUseVoice, isFalse);
+  });
+
+  test(
+    'setup failure is explicit and the fallback is labelled offline',
+    () async {
+      final gateway = FakeAiGateway()
+        ..availabilityError = const AiCompanionFailure(
+          AiFailureKind.setupRequired,
+          'Missing server secret',
+        );
+      final controller = CompanionController(
+        store: MemoryStore(),
+        service: gateway,
+      );
+      await controller.initialize();
+      await controller.send('I feel stressed', bengali: false);
+
+      expect(controller.availability, CompanionAvailability.setupRequired);
+      expect(controller.messages.last.offline, isTrue);
+      expect(gateway.sendCalls, 0);
+    },
+  );
+
+  test(
+    'new conversation clears the active cloud ID without deleting history',
+    () async {
+      final gateway = FakeAiGateway();
+      final controller = CompanionController(
+        store: MemoryStore(),
+        service: gateway,
+      );
+      await controller.initialize();
+      await controller.grantCloudConsent();
+      await controller.send('Hello', bengali: false);
+
+      await controller.startNewConversation();
+      await controller.send('A new topic', bengali: false);
+
+      expect(controller.activeConversationId, 'cloud-1');
+      expect(gateway.deleteCalls, 0);
+      expect(gateway.conversationIds, <String?>[null, null]);
+    },
+  );
+
   test('Bengali danger phrases trigger emergency guidance', () async {
     final controller = CompanionController.preview();
 
@@ -143,6 +300,150 @@ void main() {
 
     expect(controller.messages, isEmpty);
     expect(store.getString(CompanionController.storageKey), isNull);
+  });
+
+  test('a different local profile clears the previous profile chat', () async {
+    final store = MemoryStore();
+    await store.setString(
+      CompanionController.storageKey,
+      '[{"id":"1","author":"user","text":"private","createdAt":"2026-01-01T00:00:00.000Z","crisis":false,"offline":false}]',
+    );
+    await store.setString(CompanionController.conversationKey, 'cloud-old');
+    final controller = CompanionController(
+      store: store,
+      service: FakeAiGateway(),
+      profileResetter: () async => true,
+    );
+
+    await controller.initialize();
+
+    expect(controller.messages, isEmpty);
+    expect(controller.activeConversationId, isEmpty);
+    expect(store.getString(CompanionController.conversationKey), isNull);
+  });
+
+  testWidgets('a recommendation opens the existing player with a real track', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = await signedInState();
+    final audio = AudioController.preview();
+    final gateway = FakeAiGateway()..audioTrackId = 'night_rest';
+    final companion = CompanionController(
+      store: MemoryStore(),
+      service: gateway,
+    );
+    await companion.initialize();
+    await companion.grantCloudConsent();
+    await companion.send('I cannot sleep', bengali: false);
+
+    await tester.pumpWidget(
+      RelaxMetApp(state: state, audio: audio, companion: companion),
+    );
+    await tester.tap(find.byKey(const Key('home-companion-card')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('companion-audio-recommendation')),
+      findsOneWidget,
+    );
+    expect(find.text('Night rest'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('companion-audio-recommendation')));
+    await tester.pumpAndSettle();
+
+    expect(audio.current?.id, 'night_rest');
+    expect(find.byKey(const Key('audio-player-screen')), findsOneWidget);
+  });
+
+  testWidgets('a deleted track is never offered as a recommendation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = await signedInState();
+    final audio = AudioController.preview();
+    final companion = CompanionController(
+      store: MemoryStore(),
+      service: FakeAiGateway()..audioTrackId = 'deleted_track',
+    );
+    await companion.initialize();
+    await companion.grantCloudConsent();
+    await companion.send('I cannot sleep', bengali: false);
+
+    await tester.pumpWidget(
+      RelaxMetApp(state: state, audio: audio, companion: companion),
+    );
+    await tester.tap(find.byKey(const Key('home-companion-card')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('companion-audio-recommendation')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a premium track is shown locked and never plays', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = await signedInState();
+    final audio = AudioController.preview();
+    final companion = CompanionController(
+      store: MemoryStore(),
+      service: FakeAiGateway()..audioTrackId = 'premium_track',
+    );
+    await companion.initialize();
+    await companion.grantCloudConsent();
+    await companion.send('I cannot sleep', bengali: false);
+
+    await tester.pumpWidget(
+      RelaxMetApp(state: state, audio: audio, companion: companion),
+    );
+    await tester.tap(find.byKey(const Key('home-companion-card')));
+    await tester.pumpAndSettle();
+
+    // The app syncs remote content after startup, so publish it on the live
+    // controller exactly as the remote audio library would.
+    audio.setRemoteTracks(const [
+      AudioTrack(
+        id: 'premium_track',
+        titleBn: 'প্রিমিয়াম ঘুম',
+        titleEn: 'Premium sleep',
+        descriptionBn: 'প্রিমিয়াম ট্র্যাক।',
+        descriptionEn: 'A premium track.',
+        category: AudioCategory.sleep,
+        duration: Duration(seconds: 60),
+        assetPath: '',
+        audioUrl: 'https://example.com/premium.mp3',
+        premium: true,
+        demo: false,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('companion-audio-recommendation')),
+      findsOneWidget,
+    );
+    expect(find.text('Premium sleep'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('companion-audio-recommendation')));
+    await tester.pumpAndSettle();
+
+    expect(audio.current?.id, isNot('premium_track'));
+    expect(find.byKey(const Key('audio-player-screen')), findsNothing);
   });
 
   testWidgets('home entry opens the companion and sends a message', (

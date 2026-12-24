@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RelaxMet — Audit Report &amp; Development Roadmap</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #111c2e;
+    --panel-2: #16233a;
+    --text: #e8eef7;
+    --muted: #9db0c9;
+    --line: #24344d;
+    --ok: #39d98a;
+    --warn: #f2b74b;
+    --bad: #ef6b6b;
+    --info: #5aa9f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 20px 80px;
+    background: radial-gradient(1200px 600px at 10% -10%, #13233c 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: "Segoe UI", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header.hero {
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    border-radius: 18px;
+    padding: 28px 30px;
+    margin-bottom: 28px;
+  }
+  header.hero h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .2px; }
+  header.hero p { margin: 0; color: var(--muted); }
+  .badges { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    font-size: 12.5px; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: #0e1a2b; color: var(--muted);
+  }
+  h2 {
+    font-size: 21px; margin: 34px 0 12px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  h3 { font-size: 16.5px; margin: 22px 0 8px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  .card {
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 14px; padding: 18px 20px; margin: 14px 0;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: #0e1a2b; font-size: 13px; text-transform: none; }
+  tr:last-child td { border-bottom: none; }
+  code { background: #0d1727; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill.ok { color: #06130c; background: var(--ok); }
+  .pill.part { color: #241a02; background: var(--warn); }
+  .pill.no { color: #2a0808; background: var(--bad); }
+  .pill.na { color: #cfe0f5; background: #223247; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .note { border-left: 3px solid var(--info); background: #0e1a2b; padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .danger { border-left-color: var(--bad); }
+  .warnbox { border-left-color: var(--warn); }
+  .phase { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 16px 0; }
+  .phase > header {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 13px 18px; background: #0e1a2b; border-bottom: 1px solid var(--line);
+  }
+  .phase > header strong { font-size: 15.5px; }
+  .phase > div { padding: 14px 18px; }
+  .muted { color: var(--muted); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card, .stat, .phase, header.hero { background: #fff; border-color: #ccc; }
+    th { background: #f1f1f1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>RelaxMet — Audit Report &amp; Development Roadmap</h1>
+  <p>Existing codebase সম্পূর্ণ অডিট করে Brief-এর সঙ্গে তুলনা। কোনো Architecture Change বা Feature Delete করা হয়নি।</p>
+  <div class="badges">
+    <span class="badge">তারিখ: ২৪ ডিসেম্বর ২০২৬</span>
+    <span class="badge">Mobile: Flutter (Android + Web)</span>
+    <span class="badge">Backend: Cloudflare Worker + Gemini</span>
+    <span class="badge">Data: Firestore</span>
+    <span class="badge">Admin: Flutter Web</span>
+  </div>
+</header>
+
+<h2>১. এক নজরে</h2>
+<div class="grid">
+  <div class="stat"><b>20</b><span>Mobile স্ক্রিন موجود</span></div>
+  <div class="stat"><b>8</b><span>Firestore কনটেন্ট কালেকশন</span></div>
+  <div class="stat"><b>3</b><span>Free Audio ট্র্যাক (লাইভ)</span></div>
+  <div class="stat"><b>97+20</b><span>Mobile + Admin টেস্ট পাস</span></div>
+  <div class="stat"><b>1</b><span>AI চ্যাট + ভয়েস (লাইভ)</span></div>
+  <div class="stat"><b>0</b><span>Payment Integration</span></div>
+</div>
+
+<div class="note">
+  <strong>মূল কথা:</strong> ভিত্তি (Auth, AI, Audio, Admin) কাজ করছে। কিন্তু Brief-এর সবচেয়ে বড় তিনটি জিনিস এখনো নেই —
+  <strong>Series/Episode স্ট্রাকচার</strong>, <strong>Subscription + Payment Verification</strong>, এবং <strong>Episode-level Premium Locking</strong>।
+  এগুলো ছাড়া ৳179/৳479/৳799 মডেল চালু করা যাবে না।
+</div>
+
+<h2>২. বর্তমান সিস্টেম (প্রমাণসহ)</h2>
+
+<h3>২.১ Mobile App</h3>
+<table>
+  <tr><th>বিষয়</th><th>বর্তমান অবস্থা</th><th>ফল</th></tr>
+  <tr><td>স্ক্রিন</td><td>Home, Audio, Audio Player, Mood, Wellness, Wellness Session, Doctors, Pharmacy, Premium, Saved, Profile, Settings, Language, FAQ, Onboarding, AI Companion, Voice Call</td><td><span class="pill ok">আছে</span></td></tr>
+  <tr><td>Bottom Navigation</td><td>Home · Mood · Audio · Saved · Profile</td><td><span class="pill ok">Brief-এর সঙ্গে মিলছে</span></td></tr>
+  <tr><td>Audio প্লেয়ার</td><td>Play/Pause, seek, progress save, favourite, recently played</td><td><span class="pill part">আংশিক</span></td></tr>
+  <tr><td>প্লেয়ার ফিচার</td><td>Speed (0.75x–2x) নেই · Sleep Timer নেই · Background/Lock-screen নেই · Download/Offline নেই</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>AI Chat</td><td>Worker + Gemini, বাংলা/বাংলিশ/English, history, ভয়েস কল (STT/TTS)</td><td><span class="pill ok">লাইভ</span></td></tr>
+  <tr><td>AI লিমিট</td><td>রিকোয়েস্ট-ভিত্তিক (৫/মিনিট, ২০/দিন) — Brief চায় <em>Free ১০ মিনিট/দিন</em></td><td><span class="pill part">অমিল</span></td></tr>
+  <tr><td>Premium স্ক্রিন</td><td>তিনটি প্ল্যানের দাম দেখায়, কিন্তু কোনো Purchase/Verify নেই</td><td><span class="pill part">UI আছে, সিস্টেম নেই</span></td></tr>
+  <tr><td>Pharmacy</td><td>লোকাল ডেমো ক্যাটালগ + লোকাল কার্ট/অর্ডার (কোনো সার্ভার অর্ডার নেই)</td><td><span class="pill part">ডেমো</span></td></tr>
+  <tr><td>Doctors</td><td>ডিরেক্টরি আছে; বুকিং/পেমেন্ট মোবাইলে নেই</td><td><span class="pill part">আংশিক</span></td></tr>
+</table>
+
+<h3>২.২ Backend ও Data</h3>
+<table>
+  <tr><th>বিষয়</th><th>অবস্থা</th><th>ফল</th></tr>
+  <tr><td>AI সার্ভার</td><td>Cloudflare Worker (ফ্রি), Firebase ID token যাচাই, লিমিট, Gemini 3.5 Flash Lite</td><td><span class="pill ok">লাইভ</span></td></tr>
+  <tr><td>Firebase Plan</td><td><strong>Spark</strong> — Cloud Functions ও Secret Manager বন্ধ, Storage bucket নেই</td><td><span class="pill no">ব্লকার</span></td></tr>
+  <tr><td>Firestore কালেকশন</td><td><code>professionals</code>, <code>availabilitySlots</code>, <code>audioContent</code>, <code>premiumPlans</code>, <code>wellnessActivities</code>, <code>banners</code>, <code>faqs</code>, <code>appSettings</code></td><td><span class="pill ok">আছে</span></td></tr>
+  <tr><td>Series / Episode</td><td>কোনো স্কিমা, কালেকশন বা UI নেই (কোডে <code>episode</code> = ০ ম্যাচ)</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>Subscription</td><td>Rules-এ <code>subscriptions/{userId}</code> ও <code>premiumPlans</code> ভ্যালিডেশন আছে; কিন্তু কোনো পেমেন্ট/ভেরিফিকেশন কোড নেই</td><td><span class="pill part">স্কিমা আছে, ফ্লো নেই</span></td></tr>
+  <tr><td>Audio ডেলিভারি</td><td>Worker static assets (Free ৩টি ট্র্যাক, HTTP 200 + RIFF/WAVE ভেরিফায়েড)</td><td><span class="pill ok">কাজ করছে</span></td></tr>
+  <tr><td>Premium গেটিং</td><td>অ্যাপ শুধু <code>premium == false</code> কনটেন্ট আনে — Premium কনটেন্ট কখনো ডাউনলোড হয় না</td><td><span class="pill part">নিরাপদ, কিন্তু আনলক UI নেই</span></td></tr>
+</table>
+
+<h3>২.৩ Admin Panel</h3>
+<table>
+  <tr><th>মডিউল</th><th>অবস্থা</th></tr>
+  <tr><td>Super Admin লগইন (email/password + Google), role-based access</td><td><span class="pill ok">কাজ করছে</span></td></tr>
+  <tr><td>Dashboard, Appointments, Doctors, Doctor Portal</td><td><span class="pill ok">আছে</span></td></tr>
+  <tr><td>Content CMS (৮টি কালেকশন, schema-driven form)</td><td><span class="pill ok">আছে</span></td></tr>
+  <tr><td>AI Companion Settings (on/off, limits, model, budget, maintenance, test connection)</td><td><span class="pill ok">লাইভ ও ভেরিফায়েড</span></td></tr>
+  <tr><td>Audio upload (Firebase Storage)</td><td><span class="pill no">ব্যর্থ — bucket নেই</span></td></tr>
+  <tr><td>Subscription / Payment / Analytics / Notifications ম্যানেজমেন্ট</td><td><span class="pill no">নেই</span></td></tr>
+</table>
+
+<h2>৩. Brief বনাম বাস্তবতা</h2>
+<table>
+  <tr><th>Brief-এর চাহিদা</th><th>বর্তমান</th><th>ফল</th></tr>
+  <tr><td>Series → একাধিক Episode (01 Free, বাকি Premium)</td><td>শুধু একক অডিও ট্র্যাক</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>Free User শুধু Free Episode</td><td>Free-only ক্যাটালগ (Premium কখনো আসে না)</td><td><span class="pill part">আংশিক</span></td></tr>
+  <tr><td>Active Subscriber সব Premium আনলক</td><td>কোনো সাবস্ক্রিপশন স্টেটাস চেক নেই</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>৩টি প্ল্যান: ৳179 / ৳479 / ৳799</td><td><code>premiumPlans</code> কালেকশন + স্ক্রিন আছে, পেমেন্ট নেই</td><td><span class="pill part">আধা</span></td></tr>
+  <tr><td>Backend-verified payment → তারপর access</td><td>কোনো গেটওয়ে/ওয়েবহুক/ভেরিফিকেশন নেই</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>AI Free ১০ মিনিট/দিন, Premium unlimited</td><td>রিকোয়েস্ট কাউন্ট (২০/দিন), ৫/মিনিট</td><td><span class="pill part">অন্য মডেল</span></td></tr>
+  <tr><td>Player: speed, sleep timer, background, download, offline</td><td>কোনোটাই নেই</td><td><span class="pill no">নেই</span></td></tr>
+  <tr><td>Admin: Audio/Series/Playlist/Subscription/Analytics/Notification</td><td>Content CMS আছে; বাকিগুলো নেই</td><td><span class="pill part">আংশিক</span></td></tr>
+  <tr><td>Doctor Appointment (আলাদা পেমেন্ট)</td><td>ডিরেক্টরি + স্লট; পেমেন্ট নেই</td><td><span class="pill part">আংশিক</span></td></tr>
+  <tr><td>Medicine Search / Cart / Order / Payment</td><td>লোকাল ডেমো</td><td><span class="pill part">ডেমো</span></td></tr>
+  <tr><td>Kabbik-ধাঁচের Home (Featured, Exclusive, Trending)</td><td>Home আছে; Series/Episode সেকশন নেই</td><td><span class="pill part">আংশিক</span></td></tr>
+  <tr><td>প্রফেশনাল ডিজাইন, Pink নয়, Dark+Light</td><td>নেভি/সায়ান থিম, বাংলা টাইপোগ্রাফি ঠিক আছে</td><td><span class="pill ok">ভালো ভিত্তি</span></td></tr>
+</table>
+
+<h2>৪. অগ্রাধিকারভিত্তিক ফাঁক</h2>
+<div class="card">
+  <h3>P0 — আয়ের পথ খুলতে হলে এগুলো আগে</h3>
+  <ol>
+    <li><strong>Series / Episode ডেটা মডেল</strong> — <code>audioSeries</code> + <code>audioEpisodes</code> (seriesId, episodeNo, free/premium, duration, cover, order)।</li>
+    <li><strong>Subscription স্টেটাস</strong> — <code>subscriptions/{uid}</code> (planId, start, expiry, status, paymentStatus, transactionId)।</li>
+    <li><strong>পেমেন্ট গেটওয়ে + ওয়েবহুক ভেরিফিকেশন</strong> — bKash/Nagad/SSLCommerz বা Google Play Billing; ভেরিফায়েড হলেই কেবল access।</li>
+    <li><strong>Episode-level গেটিং</strong> — শুধু UI লুকানো নয়; Audio URL সার্ভার থেকেই সাবস্ক্রিপশন যাচাই করে ইস্যু হবে।</li>
+  </ol>
+</div>
+<div class="card">
+  <h3>P1 — প্রোডাক্ট অনুভূতি সম্পূর্ণ করতে</h3>
+  <ul>
+    <li>AI কোটা মডেল বদল: ১০ মিনিট/দিন (Premium unlimited) — ভয়েস সেকেন্ড ট্র্যাকিং আগেই আছে।</li>
+    <li>প্লেয়ার: speed, sleep timer, background/lock-screen, download + offline।</li>
+    <li>Premium আনলক UI — আপনার মকআপের মতো Free/Premium ব্যাজ, লক আইকন, Subscribe Now।</li>
+    <li>Admin-এ Series/Episode/Playlist এডিটর ও Subscription ম্যানেজমেন্ট।</li>
+  </ul>
+</div>
+<div class="card">
+  <h3>P2 — পরের ধাপ</h3>
+  <ul>
+    <li>Doctor booking + আলাদা পেমেন্ট; Medicine order সার্ভার-সাইডে নেওয়া।</li>
+    <li>Analytics ড্যাশবোর্ড, Push Notification, Revenue রিপোর্ট।</li>
+    <li>ইন-অ্যাপ خریداری রিফান্ড/এক্সপায়ারি নোটিফিকেশন।</li>
+  </ul>
+</div>
+
+<h2>৫. যা কাজ করছে — হাত দেব না</h2>
+<div class="card">
+  <ul>
+    <li>AI Worker (Gemini + বাংলা/বাংলিশ/English + history + লিমিট + admin-only config) — ভেরিফায়েড।</li>
+    <li>Admin Super Admin লগইন ও authorisation (email allowlist + Firestore role doc)।</li>
+    <li>Content CMS ও Firestore security rules (Free-only কনটেন্ট পলিসি)।</li>
+    <li>Firebase Anonymous auth + AI profile isolation।</li>
+    <li>97 (mobile) + 20 (admin) টেস্ট পাস।</li>
+  </ul>
+</div>
+
+<h2>৬. ব্লকার ও ঝুঁকি</h2>
+<div class="note danger">
+  <strong>Firebase Spark:</strong> Cloud Functions নেই, Storage bucket নেই (বিলিং ছাড়া তৈরি হচ্ছে না)।
+  তাই পেমেন্ট ভেরিফিকেশন ও প্রোটেক্টেড অডিও ডেলিভারি Worker-এ করতে হবে, অথবা বিলিং সক্রিয় করতে হবে।
+</div>
+<div class="note warnbox">
+  <strong>নিরাপত্তা:</strong> Premium অডিও যদি Worker URL-এ পাবলিক থাকে, যে কেউ URL শেয়ার করে ফ্রিতে শুনতে পারবে।
+  তাই P0-তে signed/token URL বা Worker-এ subscription চেক দরকার।
+</div>
+<div class="note">
+  <strong>সিদ্ধান্ত দরকার:</strong> পেমেন্ট গেটওয়ে কোনটি · Free AI ১০ মিনিট কি প্রতিদিন রিসেট হবে · অডিও হোস্টিং (R2/CDN, বিলিং ছাড়া সম্ভব নয়)।
+</div>
+
+<h2>৭. Development Roadmap</h2>
+
+<div class="phase">
+  <header><strong>Phase 1 — Data Model (Series / Episode / Subscription)</strong><span class="pill na">ভিত্তি</span></header>
+  <div>
+    নতুন কালেকশন + parser + rules; পুরনো <code>audioContent</code> অপরিবর্তিত রেখে মাইগ্রেশন স্ক্রিপ্ট।
+    Admin-এ Series/Episode এডিটর। <em>কোনো UI ভাঙবে না।</em>
+  </div>
+</div>
+
+<div class="phase">
+  <header><strong>Phase 2 — Premium Access Enforcement</strong><span class="pill na">নিরাপত্তা</span></header>
+  <div>
+    Worker-এ subscription যাচাই করে প্রোটেক্টেড অডিও URL ইস্যু; Free episode সবসময় খোলা; মেয়াদ শেষে লক।
+    মকআপের মতো ব্যাজ/লক UI।
+  </div>
+</div>
+
+<div class="phase">
+  <header><strong>Phase 3 — Payments</strong><span class="pill na">আয়</span></header>
+  <div>
+    গেটওয়ে ইন্টিগ্রেশন → ওয়েবহুক → <code>subscriptions/{uid}</code> লেখা → অ্যাপে স্টেটাস রিফ্রেশ।
+    ডুপ্লিকেট ট্রানজেকশন প্রতিরোধ + এক্সপায়ারি চেক।
+  </div>
+</div>
+
+<div class="phase">
+  <header><strong>Phase 4 — Player &amp; UX</strong><span class="pill na">অভিজ্ঞতা</span></header>
+  <div>
+    Speed, sleep timer, background/lock-screen, download+offline, mini player, continue listening,
+    Home-এ Featured/Exclusive/Trending সেকশন।
+  </div>
+</div>
+
+<div class="phase">
+  <header><strong>Phase 5 — AI Quota (১০ মিনিট / unlimited)</strong><span class="pill na">নিয়ম</span></header>
+  <div>
+    রিকোয়েস্ট-কাউন্টের বদলে সময়-ভিত্তিক কোটা; Premium হলে আনলিমিটেড; অপব্যবহার রোধে fair-use।
+  </div>
+</div>
+
+<div class="phase">
+  <header><strong>Phase 6 — Doctor / Pharmacy Backend</strong><span class="pill na">সম্প্রসারণ</span></header>
+  <div>
+    বুকিং + আলাদা পেমেন্ট; মেডিসিন ক্যাটালগ সার্ভারে; অর্ডার ও স্টক; অ্যাডমিনে অর্ডার ম্যানেজমেন্ট।
+  </div>
+</div>
+
+<h2>৮. এই মুহূর্তে যা প্রস্তুত</h2>
+<div class="card">
+  <ul>
+    <li><strong>Admin Panel:</strong> লাইভ, Super Admin লগইন কাজ করছে, AI সেটিংস ভেরিফায়েড।</li>
+    <li><strong>AI Companion:</strong> বাংলা/বাংলিশ/English + ভয়েস, লাইভ।</li>
+    <li><strong>Free Audio:</strong> ৩টি ট্র্যাক প্লে-যোগ্য, AI সুপারিশ কাজ করছে।</li>
+    <li><strong>Mobile কোড:</strong> Worker-এ যুক্ত, টেস্ট পাস — শুধু নতুন APK বিল্ড বাকি (আপনার অনুমতি সাপেক্ষ)।</li>
+  </ul>
+</div>
+
+<div class="note warnbox">
+  <strong>পরের ধাপে আপনার সিদ্ধান্ত দরকার:</strong> Phase 1 শুরু করব? পেমেন্ট গেটওয়ে কোনটি? Free AI ১০ মিনিট প্রতিদিন রিসেট হবে কি?
+  এই তিনটি জানালেই আমি Series/Episode ভিত্তি তৈরি শুরু করব — কোনো বিদ্যমান ফিচার না ভেঙে।
+</div>
+
+<footer>RelaxMet · Audit Report ও Roadmap · বিদ্যমান কোড ও লাইভ সিস্টেম পরীক্ষার ভিত্তিতে তৈরি</footer>
+</div>
+</body>
+</html>

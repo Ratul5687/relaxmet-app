@@ -129,7 +129,12 @@ class FirebaseContentRepository implements RemoteContentRepository {
             .where('premium', isEqualTo: false),
       RemoteCollections.wellnessActivities ||
       RemoteCollections.banners ||
-      RemoteCollections.faqs => reference.where('published', isEqualTo: true),
+      RemoteCollections.faqs ||
+      RemoteCollections.audioSeries ||
+      RemoteCollections.audioEpisodes => reference.where(
+        'published',
+        isEqualTo: true,
+      ),
       RemoteCollections.premiumPlans => reference.where(
         'active',
         isEqualTo: true,

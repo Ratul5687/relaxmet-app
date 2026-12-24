@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RelaxMet — Phase 2 Report</title>
+<style>
+  :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#16233a; --text:#e8eef7; --muted:#9db0c9;
+          --line:#24344d; --ok:#39d98a; --warn:#f2b74b; --bad:#ef6b6b; --info:#5aa9f7; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:40px 20px 80px; background:radial-gradient(1200px 600px at 10% -10%, #13233c 0%, var(--bg) 55%);
+         color:var(--text); font-family:"Segoe UI","Nirmala UI","Noto Sans Bengali",system-ui,sans-serif; line-height:1.75; }
+  .wrap { max-width:1060px; margin:0 auto; }
+  header.hero { border:1px solid var(--line); background:linear-gradient(160deg,var(--panel-2),var(--panel)); border-radius:18px; padding:26px 30px; margin-bottom:26px; }
+  header.hero h1 { margin:0 0 6px; font-size:28px; }
+  header.hero p { margin:0; color:var(--muted); }
+  .badges { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; }
+  .badge { font-size:12.5px; padding:5px 11px; border-radius:999px; border:1px solid var(--line); background:#0e1a2b; color:var(--muted); }
+  h2 { font-size:20px; margin:32px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:20px 0 8px; color:#cfe0f5; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .stat { border:1px solid var(--line); background:var(--panel-2); border-radius:12px; padding:14px 16px; }
+  .stat b { display:block; font-size:23px; }
+  .stat span { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:14.5px; }
+  th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-size:13px; background:#0e1a2b; }
+  tr:last-child td { border-bottom:none; }
+  code { background:#0d1727; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:13px; }
+  .pill { font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .pill.ok { color:#06130c; background:var(--ok); }
+  .pill.part { color:#241a02; background:var(--warn); }
+  .pill.no { color:#2a0808; background:var(--bad); }
+  .card { border:1px solid var(--line); background:var(--panel); border-radius:14px; padding:16px 20px; margin:14px 0; }
+  ul,ol { margin:8px 0 8px 22px; padding:0; }
+  li { margin:5px 0; }
+  .note { border-left:3px solid var(--info); background:#0e1a2b; padding:12px 16px; border-radius:0 10px 10px 0; margin:14px 0; }
+  .danger { border-left-color:var(--bad); }
+  .warnbox { border-left-color:var(--warn); }
+  .flow { background:#0d1727; border:1px solid var(--line); border-radius:12px; padding:16px; font-family:ui-monospace,Consolas,monospace; font-size:13px; white-space:pre-wrap; color:#cfe0f5; }
+  .muted { color:var(--muted); }
+  footer { margin-top:40px; color:var(--muted); font-size:13px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>RelaxMet — Phase 2 Report</h1>
+  <p>Premium entitlement + Worker-signed audio delivery · Admin Panel deployment</p>
+  <div class="badges">
+    <span class="badge">২১/২১ সিকিউরিটি টেস্ট পাস</span>
+    <span class="badge">98/98 mobile</span>
+    <span class="badge">20/20 admin</span>
+    <span class="badge">Admin Panel ডিপ্লয়ড</span>
+    <span class="badge">Live payment বন্ধ</span>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="stat"><b>21</b><span>লাইভ সিকিউরিটি চেক</span></div>
+  <div class="stat"><b>300s</b><span>Signed token সর্বোচ্চ মেয়াদ</span></div>
+  <div class="stat"><b>1×</b><span>প্রতি টোকেন কেবল একবার ব্যবহারযোগ্য</span></div>
+  <div class="stat"><b>0</b><span>Premium key / URL ফাঁস</span></div>
+  <div class="stat"><b>0</b><span>নতুন খরচ বা বিলিং</span></div>
+</div>
+
+<h2>১. ডিপ্লয়মেন্ট স্ট্যাটাস</h2>
+<table>
+  <tr><th>অংশ</th><th>অবস্থা</th><th>প্রমাণ</th></tr>
+  <tr><td>Cloudflare Worker</td><td><span class="pill ok">ডিপ্লয়ড</span></td><td><code>relaxmet-ai</code> · version <code>cfede1cd…</code></td></tr>
+  <tr><td>Audio signing secret</td><td><span class="pill ok">সেট</span></td><td><code>AUDIO_SIGNING_KEY</code> (encrypted, কখনো প্রিন্ট হয়নি)</td></tr>
+  <tr><td>KV namespace</td><td><span class="pill ok">তৈরি</span></td><td><code>relaxmet-media</code> (binding <code>MEDIA</code>)</td></tr>
+  <tr><td>Firestore Rules</td><td><span class="pill ok">প্রকাশিত</span></td><td>ruleset + release দুই ধাপেই HTTP 200</td></tr>
+  <tr><td>Admin Panel</td><td><span class="pill ok">লাইভ</span></td><td>লাইভ বান্ডলে <code>Audio series</code> ও <code>Audio episodes</code> পাওয়া গেছে</td></tr>
+</table>
+
+<h2>২. আর্কিটেকচার</h2>
+<div class="flow">App  →  POST /v1/audio/episode { episodeId }  + Firebase ID token
+        ↓  Worker: টোকেন যাচাই → episode লোড
+        ├─ Free episode      → { kind: "free", url: publicUrl }        (সাবস্ক্রিপশন লাগে না)
+        └─ Premium episode   → subscriptions/{uid} যাচাই
+                               ├─ active + expiry ভবিষ্যতে → signed link (≤300s, one-time)
+                               └─ না থাকলে / মেয়াদোত্তীর্ণ → 403
+
+Play →  GET /v1/audio/stream?t=&lt;signed-token&gt;
+        ↓  HMAC যাচাই → exp যাচাই → subscription আবার যাচাই
+        ↓  nonce এক-বার ব্যবহার (Firestore atomic create)
+        →  KV থেকে বাইট স্ট্রিম (cache-control: private, no-store)</div>
+
+<div class="card">
+  <ul>
+    <li><strong>Token:</strong> HMAC-SHA256 — ভেতরে <code>uid, episodeId, assetKey, exp, nonce</code>; ক্লায়েন্ট শুধু অস্বচ্ছ স্ট্রিং দেখে।</li>
+    <li><strong>Storage key:</strong> কখনো রেসপন্সে আসে না — signed token-এর ভেতরে থাকে।</li>
+    <li><strong>Replay:</strong> প্রতি টোকেনের nonce Firestore-এ atomic create; দ্বিতীয়বার ব্যবহারে 403।</li>
+    <li><strong>মেয়াদ:</strong> সর্বোচ্চ ৩০০ সেকেন্ড, ডিফল্ট ৩০০; ক্লায়েন্ট চাইলে কমাতে পারে, বাড়াতে পারে না।</li>
+    <li><strong>ডাবল-চেক:</strong> স্ট্রিমের সময় সাবস্ক্রিপশন আবার যাচাই হয় — সাবস্ক্রিপশন বাতিল হলে চলমান লিংকও কাজ করবে না।</li>
+  </ul>
+</div>
+
+<h2>৩. যা পরিবর্তন হয়েছে</h2>
+<table>
+  <tr><th>ফাইল</th><th>পরিবর্তন</th></tr>
+  <tr><td><code>backend/worker/src/media.js</code> (নতুন)</td><td>Entitlement, signed token, nonce, KV স্ট্রিমিং</td></tr>
+  <tr><td><code>backend/worker/src/index.js</code></td><td><code>POST /v1/audio/episode</code>, <code>GET /v1/audio/stream</code> রুট</td></tr>
+  <tr><td><code>backend/worker/wrangler.toml</code></td><td><code>MEDIA</code> KV binding</td></tr>
+  <tr><td><code>backend/firebase/firestore.rules</code></td><td><code>mediaNonces</code> (কেউ পড়তে/লিখতে পারবে না), subscription আপডেটে entitlement ফিল্ড</td></tr>
+  <tr><td><code>mobile/lib/data/episode_playback_service.dart</code> (নতুন)</td><td>অ্যাপ থেকে signed link নেওয়ার ক্লায়েন্ট (UI Phase 3)</td></tr>
+</table>
+
+<h2>৪. সিকিউরিটি টেস্ট ম্যাট্রিক্স (২১/২১)</h2>
+<table>
+  <tr><th>#</th><th>টেস্ট</th><th>প্রত্যাশিত</th><th>ফল</th></tr>
+  <tr><td>1</td><td>টোকেন ছাড়া premium চাওয়া</td><td>401</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>2</td><td>Free episode (সাবস্ক্রিপশন ছাড়া)</td><td>200 + পাবলিক URL</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>3</td><td>Free episode ফাইল প্লে</td><td>200</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>4</td><td>Premium, সাবস্ক্রিপশন নেই</td><td>403 <code>AI_SUBSCRIPTION_REQUIRED</code></td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>5</td><td>Premium, মেয়াদোত্তীর্ণ সাবস্ক্রিপশন</td><td>403 (expired)</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>6</td><td>Premium, সক্রিয় সাবস্ক্রিপশন</td><td>200 signed link, ttl=300</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>7</td><td>রেসপন্সে storage key / স্থায়ী URL</td><td>কিছুই থাকবে না</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>8</td><td>Signed link দিয়ে স্ট্রিম</td><td>200, audio/wav, 576,044 B, <code>no-store</code></td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>9</td><td>একই লিংক দ্বিতীয়বার (replay)</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>10</td><td>টোকেনের স্বাক্ষর বদলে দেওয়া</td><td>401</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>11</td><td>ttl=1s টোকেন তৈরি</td><td>200, ttl=1</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>12</td><td>মেয়াদ শেষে ব্যবহার</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>13</td><td>ইউজার নিজেকে premium বানাতে চায়</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>14</td><td>ইউজার subscription ডকুমেন্ট তৈরি</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>15</td><td>অন্য ইউজারের subscription পড়া</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>16</td><td>নিজের subscription পড়া</td><td>200</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>17</td><td>Nonce কালেকশন পড়া</td><td>403</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>18</td><td>Super Admin subscription দেখতে পারে</td><td>200</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>19</td><td>AI admin dashboard</td><td>200</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>20</td><td>AI চ্যাট</td><td>200 + উত্তর</td><td><span class="pill ok">PASS</span></td></tr>
+  <tr><td>21</td><td>AI অডিও সুপারিশ</td><td>audioId ফেরত</td><td><span class="pill ok">PASS</span></td></tr>
+</table>
+
+<h3>অটোমেটেড টেস্ট</h3>
+<table>
+  <tr><th>স্যুট</th><th>ফল</th></tr>
+  <tr><td>Mobile</td><td><span class="pill ok">98/98 PASS</span></td></tr>
+  <tr><td>Admin</td><td><span class="pill ok">20/20 PASS</span></td></tr>
+  <tr><td>নতুন ফাইলের analyzer</td><td><span class="pill ok">No issues</span></td></tr>
+</table>
+
+<h2>৫. সীমাবদ্ধতা (সৎভাবে)</h2>
+<div class="note warnbox">
+  <strong>১. আসল premium অডিও এখনো নেই।</strong> মডেল যাচাইয়ের জন্য <code>overthinking_ep2</code>-তে একটি টেস্ট ফাইল (পুরনো <code>focus_flow.wav</code>-এর কপি) KV-তে রাখা হয়েছে।
+  পর্ব ০৩ ও ০৪ এখনো ফাইলহীন — শুধু মেটাডাটা।
+</div>
+<div class="note warnbox">
+  <strong>২. Premium ফাইল আপলোড এখনো CLI-নির্ভর।</strong> Admin panel থেকে premium অডিও আপলোড করতে R2/Storage দরকার (বিলিং) — Phase 3-এ সিদ্ধান্ত।
+  আপাতত ফাইল KV-তে রাখতে হয়: <code>wrangler kv key put --namespace-id=049e… --remote "premium/&lt;file&gt;" --path &lt;local&gt;</code> এবং <code>audioEpisodeAssets/&lt;episodeId&gt;</code>-এ <code>assetKey</code> লিখতে হয়।
+</div>
+<div class="note">
+  <strong>৩. UI এখনো Phase 3।</strong> <code>EpisodePlaybackService</code> তৈরি ও analyzer-ক্লিন, কিন্তু Series/Episode স্ক্রিন এখনো যুক্ত হয়নি — তাই ব্যবহারকারী এখনো পুরনো Free লাইব্রেরিই দেখে।
+</div>
+<div class="note">
+  <strong>৪. Nonce জমা হয়।</strong> প্রতি স্ট্রিমে একটি ছোট ডকুমেন্ট <code>mediaNonces</code>-এ থাকে (replay রোধের জন্য)। ভবিষ্যতে TTL cleanup যোগ করা যাবে।
+</div>
+<div class="note danger">
+  <strong>৫. লাইভ পেমেন্ট চালু হয়নি</strong> — নির্দেশ অনুযায়ী। সাবস্ক্রিপশন এখন seed/অ্যাডমিন-নিয়ন্ত্রিত; bKash/Nagad/SSLCommerz sandbox Phase 3।
+</div>
+
+<h2>৬. Rollback</h2>
+<div class="card">
+  <ul>
+    <li>ব্যাকআপ: <code>backups\relaxmet-phase1-approved-20261224-220216.zip</code> (19.25 MB)</li>
+    <li>Worker: আগের version-এ ফেরানো যাবে (<code>wrangler rollback</code> বা dashboard version history)।</li>
+    <li>Admin: আগের hosting release console-এ এখনো সংরক্ষিত।</li>
+    <li>ডেটা: <code>subscriptions</code>, <code>audioEpisodeAssets</code>, <code>mediaNonces</code> মুছে দিলে পুরনো আচরণ ফিরে আসে; <code>audioContent</code>-এ কোনো পরিবর্তন নেই।</li>
+  </ul>
+</div>
+
+<h2>৭. Phase 3-এর জন্য প্রস্তুত</h2>
+<ul>
+  <li>bKash / Nagad / SSLCommerz <strong>sandbox</strong> ইন্টিগ্রেশন → ওয়েবহুক → <code>subscriptions/{uid}</code> আপডেট।</li>
+  <li>Series/Episode UI (মকআপ অনুযায়ী) + <code>EpisodePlaybackService</code> যুক্ত করা।</li>
+  <li>Admin-এ Subscription ম্যানেজমেন্ট স্ক্রিন (status, expiry, plan)।</li>
+  <li>Premium অডিও আপলোডের সিদ্ধান্ত (R2/CDN বনাম KV)।</li>
+</ul>
+
+<footer>RelaxMet · Phase 2 Report · Premium entitlement ও signed delivery</footer>
+</div>
+</body>
+</html>

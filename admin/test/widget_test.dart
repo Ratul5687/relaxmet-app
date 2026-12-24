@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monerbondhu_admin/admin_repository.dart';
+import 'package:monerbondhu_admin/ai_admin_repository.dart';
 import 'package:monerbondhu_admin/auth.dart';
 import 'package:monerbondhu_admin/content_schema.dart';
 import 'package:monerbondhu_admin/main.dart';
@@ -14,7 +15,8 @@ import 'package:monerbondhu_admin/media_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('unauthenticated users see login and no admin data', (    tester,
+  testWidgets('unauthenticated users see login and no admin data', (
+    tester,
   ) async {
     _setSize(tester, const Size(1200, 900));
     final gateway = FakeAuthGateway(initialAccount: null);
@@ -494,19 +496,146 @@ void main() {
     expect(releases.field('apkUrl')!.required, isFalse);
     expect(_schema('siteSettings').canDelete({AdminRole.superAdmin}), isFalse);
     expect(_schema('articles').canDelete({AdminRole.superAdmin}), isFalse);
-    expect(_schema('siteSettings').field('launchAt')!.kind, FieldKind.timestamp);
+    expect(
+      _schema('siteSettings').field('launchAt')!.kind,
+      FieldKind.timestamp,
+    );
   });
 
-  test('username login maps to a private alias without storing credentials', () {
-    expect(
-      resolveAdminLoginIdentifier(' superadmin '),
-      'superadmin@monerbondhu.local',
+  test(
+    'username login maps to a private alias without storing credentials',
+    () {
+      expect(
+        resolveAdminLoginIdentifier(' superadmin '),
+        'superadmin@monerbondhu.local',
+      );
+      expect(
+        resolveAdminLoginIdentifier('owner@example.com'),
+        'owner@example.com',
+      );
+      expect(isValidAdminLoginIdentifier('superadmin'), isTrue);
+      expect(isValidAdminLoginIdentifier('owner@example.com'), isTrue);
+      expect(isValidAdminLoginIdentifier('not valid'), isFalse);
+      expect(isValidAdminLoginIdentifier('ab'), isFalse);
+    },
+  );
+
+  testWidgets('Google OAuth login invokes the authentication gateway', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(1200, 900));
+    final gateway = FakeAuthGateway(initialAccount: null);
+    addTearDown(gateway.dispose);
+    await tester.pumpWidget(_app(gateway));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('login-google')));
+    await tester.pump();
+
+    expect(gateway.googleSignInCalls, 1);
+  });
+
+  testWidgets('authorized admin loads, saves, and tests AI settings', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(1200, 4000));
+    final gateway = FakeAuthGateway.authorized({AdminRole.superAdmin});
+    addTearDown(gateway.dispose);
+    final aiRepository = FakeAiAdminRepository();
+    await tester.pumpWidget(_app(gateway, aiRepository: aiRepository));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byKey(const Key('admin-nav-ai-companion-settings')),
     );
-    expect(resolveAdminLoginIdentifier('owner@example.com'), 'owner@example.com');
-    expect(isValidAdminLoginIdentifier('superadmin'), isTrue);
-    expect(isValidAdminLoginIdentifier('owner@example.com'), isTrue);
-    expect(isValidAdminLoginIdentifier('not valid'), isFalse);
-    expect(isValidAdminLoginIdentifier('ab'), isFalse);
+    await tester.tap(find.byKey(const Key('admin-nav-ai-companion-settings')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI COMPANION SETTINGS'), findsOneWidget);
+    expect(find.byKey(const Key('ai-connection-status')), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+
+    tester
+        .widget<SwitchListTile>(
+          find.descendant(
+            of: find.byKey(const Key('ai-setting-enabled')),
+            matching: find.byType(SwitchListTile),
+          ),
+        )
+        .onChanged!(false);
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('ai-settings-save')));
+    await tester.tap(find.byKey(const Key('ai-settings-save')));
+    await tester.pumpAndSettle();
+
+    expect(aiRepository.saved?.enabled, isFalse);
+    expect(aiRepository.loadCalls, greaterThanOrEqualTo(2));
+
+    await tester.ensureVisible(find.byKey(const Key('ai-test-connection')));
+    await tester.tap(find.byKey(const Key('ai-test-connection')));
+    await tester.pumpAndSettle();
+
+    expect(aiRepository.testCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AI settings render and scroll on mobile and desktop', (
+    tester,
+  ) async {
+    for (final size in const [Size(390, 844), Size(1200, 1000)]) {
+      _setSize(tester, size);
+      final gateway = FakeAuthGateway.authorized({AdminRole.superAdmin});
+      addTearDown(gateway.dispose);
+      await tester.pumpWidget(
+        _app(gateway, aiRepository: FakeAiAdminRepository()),
+      );
+      await tester.pumpAndSettle();
+
+      if (size.width < 900) {
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(
+        find.byKey(const Key('admin-nav-ai-companion-settings')),
+      );
+      await tester.tap(
+        find.byKey(const Key('admin-nav-ai-companion-settings')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('ai-companion-settings-page')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('ai-test-connection')), findsOneWidget);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('ai-settings-save')),
+        find.byKey(const Key('ai-companion-settings-page')),
+        const Offset(0, -350),
+      );
+      expect(
+        find.byKey(const Key('ai-setting-audio-recommendations')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('ai-settings-save')), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'AI settings at $size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('AI settings navigation is restricted to super admins', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(1200, 900));
+    final gateway = FakeAuthGateway.authorized({AdminRole.contentAdmin});
+    addTearDown(gateway.dispose);
+    await tester.pumpWidget(_app(gateway));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('admin-nav-ai-companion-settings')),
+      findsNothing,
+    );
   });
 
   testWidgets('temporary passwords must be changed before the console opens', (
@@ -514,7 +643,10 @@ void main() {
   ) async {
     _setSize(tester, const Size(1200, 900));
     final gateway = FakeAuthGateway(
-      initialAccount: const AuthAccount(uid: 'admin-1', email: 'admin@test.dev'),
+      initialAccount: const AuthAccount(
+        uid: 'admin-1',
+        email: 'admin@test.dev',
+      ),
       directoryEntry: const AdminDirectoryEntry(
         exists: true,
         active: true,
@@ -535,8 +667,14 @@ void main() {
     await tester.pump();
     expect(gateway.passwordChanges, isEmpty);
 
-    await tester.enterText(find.byKey(const Key('new-password')), 'a-private-passphrase');
-    await tester.enterText(find.byKey(const Key('confirm-password')), 'a-private-passphrase');
+    await tester.enterText(
+      find.byKey(const Key('new-password')),
+      'a-private-passphrase',
+    );
+    await tester.enterText(
+      find.byKey(const Key('confirm-password')),
+      'a-private-passphrase',
+    );
     await tester.tap(find.byKey(const Key('change-password-submit')));
     await tester.pumpAndSettle();
     expect(gateway.passwordChanges, <String>['admin-1:20']);
@@ -566,10 +704,15 @@ Map<String, dynamic> _professionalValues() => <String, dynamic>{
   'verifiedAt': DateTime.utc(2000),
 };
 
-Widget _app(FakeAuthGateway gateway, {FakeRepository? repository}) {
+Widget _app(
+  FakeAuthGateway gateway, {
+  FakeRepository? repository,
+  AiAdminRepository? aiRepository,
+}) {
   return AdminApp(
     authGateway: gateway,
     repository: repository ?? FakeRepository(),
+    aiAdminRepository: aiRepository,
     mediaPicker: FakeMediaPicker(),
     mediaUploader: FakeMediaUploader(),
   );
@@ -646,6 +789,13 @@ class FakeAuthGateway implements AdminAuthGateway {
 
   @override
   Future<void> signIn(String email, String password) async {}
+
+  int googleSignInCalls = 0;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    googleSignInCalls++;
+  }
 
   @override
   Future<void> sendPasswordReset(String email) async {
@@ -751,6 +901,76 @@ class FakeRepository implements AdminRepository {
       throw StateError('Deletion is not permitted for this role.');
     }
     deletes.add('${schema.collection}/$documentId');
+  }
+}
+
+class FakeAiAdminRepository implements AiAdminRepository {
+  FakeAiAdminRepository() {
+    _data = <String, dynamic>{
+      'config': const AiCompanionConfig(
+        enabled: true,
+        textChatEnabled: true,
+        voiceCallEnabled: true,
+        model: 'gemini-3.5-flash-lite',
+        dailyRequestLimit: 20,
+        monthlyRequestLimit: 200,
+        perMinuteRequestLimit: 5,
+        maxVoiceDurationSeconds: 300,
+        audioRecommendationsEnabled: true,
+        maintenanceMode: false,
+        monthlyBudgetUsd: 25,
+      ).toMap(),
+      'hasApiKey': true,
+      'connection': <String, dynamic>{
+        'status': 'untested',
+        'message': 'Not tested',
+        'testedAt': null,
+      },
+      'supportedModels': const <String>[
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash-lite',
+      ],
+      'usage': <String, dynamic>{
+        'totalTextRequests': 42,
+        'totalVoiceRequests': 3,
+        'totalVoiceSeconds': 180,
+        'estimatedCostUsd': 0.125,
+        'dailyRequests': 5,
+        'monthlyRequests': 20,
+        'monthlyEstimatedCostUsd': 0.1,
+        'remainingBudgetUsd': 24.9,
+      },
+      'recentErrors': const <Object?>[],
+    };
+  }
+
+  late Map<String, dynamic> _data;
+  AiCompanionConfig? saved;
+  int loadCalls = 0;
+  int testCalls = 0;
+
+  @override
+  Future<AiAdminDashboard> loadDashboard() async {
+    loadCalls++;
+    return AiAdminDashboard.fromMap(_data);
+  }
+
+  @override
+  Future<AiAdminDashboard> saveConfig(AiCompanionConfig config) async {
+    saved = config;
+    _data['config'] = config.toMap();
+    return loadDashboard();
+  }
+
+  @override
+  Future<String> testConnection() async {
+    testCalls++;
+    _data['connection'] = <String, dynamic>{
+      'status': 'connected',
+      'message': 'Gemini connection succeeded.',
+      'testedAt': '2026-12-23T00:00:00.000Z',
+    };
+    return 'Connected to Gemini.';
   }
 }
 

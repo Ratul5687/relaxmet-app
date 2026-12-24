@@ -85,6 +85,8 @@ abstract interface class AdminAuthGateway {
 
   Future<void> signIn(String email, String password);
 
+  Future<void> signInWithGoogle();
+
   Future<void> sendPasswordReset(String email);
 
   Future<Set<AdminRole>> readClaimRoles(AuthAccount account);
@@ -137,6 +139,20 @@ class FirebaseAdminAuthGateway implements AdminAuthGateway {
   }
 
   @override
+  Future<void> signInWithGoogle() async {
+    try {
+      final provider = GoogleAuthProvider();
+      if (kIsWeb) {
+        await _auth.signInWithPopup(provider);
+      } else {
+        await _auth.signInWithProvider(provider);
+      }
+    } on FirebaseAuthException catch (error) {
+      throw AdminAuthException(_friendlyMessage(error));
+    }
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
@@ -176,7 +192,10 @@ class FirebaseAdminAuthGateway implements AdminAuthGateway {
   @override
   Future<bool> hasDoctorProfile(String uid) async {
     try {
-      final snapshot = await _firestore.collection('professionals').doc(uid).get();
+      final snapshot = await _firestore
+          .collection('professionals')
+          .doc(uid)
+          .get();
       return snapshot.exists && snapshot.data()?['userId'] == uid;
     } on FirebaseException {
       // A missing document or a denied read both mean "not a doctor".
@@ -188,7 +207,9 @@ class FirebaseAdminAuthGateway implements AdminAuthGateway {
   Future<void> changePassword(AuthAccount account, String newPassword) async {
     final user = _auth.currentUser;
     if (user == null || user.uid != account.uid) {
-      throw const AdminAuthException('Please sign in again before changing the password.');
+      throw const AdminAuthException(
+        'Please sign in again before changing the password.',
+      );
     }
     try {
       await user.updatePassword(newPassword);
@@ -213,6 +234,13 @@ class FirebaseAdminAuthGateway implements AdminAuthGateway {
       'too-many-requests' => 'Too many attempts. Please try again later.',
       'network-request-failed' =>
         'A network connection is required. Please try again.',
+      'popup-closed-by-user' ||
+      'cancelled-popup-request' => 'Google sign-in was cancelled.',
+      'popup-blocked' => 'The browser blocked Google sign-in. Allow pop-ups for this admin site.',
+      'operation-not-allowed' =>
+        'Google sign-in is not enabled in Firebase Authentication.',
+      'unauthorized-domain' =>
+        'Add this admin domain to Firebase Authentication authorized domains.',
       _ => error.message ?? 'Authentication failed. Please try again.',
     };
   }
@@ -275,6 +303,20 @@ class AdminSession extends ChangeNotifier {
     notifyListeners();
     try {
       await _gateway.signIn(email, password);
+    } catch (error) {
+      _status = SessionStatus.unauthenticated;
+      _message = error.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> signInWithGoogle() async {
+    _explicitSignOut = false;
+    _status = SessionStatus.authenticating;
+    _message = null;
+    notifyListeners();
+    try {
+      await _gateway.signInWithGoogle();
     } catch (error) {
       _status = SessionStatus.unauthenticated;
       _message = error.toString();

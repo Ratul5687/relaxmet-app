@@ -56,6 +56,34 @@ abstract final class RemoteContentParser {
     'published',
     'order',
   ];
+  static const _seriesFields = [
+    'titleBn',
+    'titleEn',
+    'descriptionBn',
+    'descriptionEn',
+    'category',
+    'coverUrl',
+    'narratorBn',
+    'narratorEn',
+    'premiumOnly',
+    'episodeCount',
+    'totalDurationSeconds',
+    'published',
+    'order',
+  ];
+  static const _episodeFields = [
+    'seriesId',
+    'episodeNo',
+    'titleBn',
+    'titleEn',
+    'descriptionBn',
+    'descriptionEn',
+    'durationSeconds',
+    'isFree',
+    'audioUrl',
+    'published',
+    'order',
+  ];
   static const _planFields = [
     'titleBn',
     'titleEn',
@@ -130,6 +158,18 @@ abstract final class RemoteContentParser {
         documents,
         _audioFields,
         _audio,
+      ),
+      RemoteCollections.audioSeries => _parseOrdered(
+        collection,
+        documents,
+        _seriesFields,
+        _series,
+      ),
+      RemoteCollections.audioEpisodes => _parseOrdered(
+        collection,
+        documents,
+        _episodeFields,
+        _episode,
       ),
       RemoteCollections.premiumPlans => _parseOrdered(
         collection,
@@ -367,6 +407,82 @@ abstract final class RemoteContentParser {
       audioUrl: audioUrl,
       premium: data['premium'] as bool,
       demo: false,
+    );
+  }
+
+  static RemoteAudioSeries? _series(String id, Map<String, dynamic> data) {
+    if (data['published'] != true) return null;
+    final titleBn = _text(data, 'titleBn');
+    final titleEn = _text(data, 'titleEn');
+    final category = _enumByName(AudioCategory.values, data['category']);
+    final episodeCount = _int(data, 'episodeCount');
+    final order = _int(data, 'order');
+    if (titleBn == null ||
+        titleEn == null ||
+        category == null ||
+        episodeCount == null ||
+        episodeCount < 0 ||
+        order == null ||
+        !_optionalTextValid(data, 'descriptionBn') ||
+        !_optionalTextValid(data, 'descriptionEn') ||
+        !_optionalTextValid(data, 'narratorBn') ||
+        !_optionalTextValid(data, 'narratorEn'))
+      return null;
+    final coverUrl = data['coverUrl'] == null ? null : _httpsUrl(data['coverUrl']);
+    if (data['coverUrl'] != null && coverUrl == null) return null;
+    return RemoteAudioSeries(
+      id: id,
+      titleBn: titleBn,
+      titleEn: titleEn,
+      category: category,
+      premiumOnly: data['premiumOnly'] == true,
+      episodeCount: episodeCount,
+      order: order,
+      descriptionBn: _optionalText(data, 'descriptionBn'),
+      descriptionEn: _optionalText(data, 'descriptionEn'),
+      coverUrl: coverUrl,
+      narratorBn: _optionalText(data, 'narratorBn'),
+      narratorEn: _optionalText(data, 'narratorEn'),
+      totalDurationSeconds: _int(data, 'totalDurationSeconds') ?? 0,
+    );
+  }
+
+  static RemoteAudioEpisode? _episode(String id, Map<String, dynamic> data) {
+    if (data['published'] != true) return null;
+    final seriesId = _text(data, 'seriesId');
+    final episodeNo = _int(data, 'episodeNo');
+    final titleBn = _text(data, 'titleBn');
+    final titleEn = _text(data, 'titleEn');
+    final seconds = _int(data, 'durationSeconds');
+    final isFree = data['isFree'];
+    final order = _int(data, 'order');
+    if (seriesId == null ||
+        episodeNo == null ||
+        episodeNo < 1 ||
+        titleBn == null ||
+        titleEn == null ||
+        seconds == null ||
+        seconds <= 0 ||
+        isFree is! bool ||
+        order == null ||
+        !_optionalTextValid(data, 'descriptionBn') ||
+        !_optionalTextValid(data, 'descriptionEn'))
+      return null;
+    // A premium episode must never ship a public URL to the device.
+    final audioUrl = isFree ? _httpsUrl(data['audioUrl']) : null;
+    if (isFree && audioUrl == null) return null;
+    return RemoteAudioEpisode(
+      id: id,
+      seriesId: seriesId,
+      episodeNo: episodeNo,
+      titleBn: titleBn,
+      titleEn: titleEn,
+      duration: Duration(seconds: seconds),
+      isFree: isFree,
+      order: order,
+      descriptionBn: _optionalText(data, 'descriptionBn'),
+      descriptionEn: _optionalText(data, 'descriptionEn'),
+      audioUrl: audioUrl,
     );
   }
 
