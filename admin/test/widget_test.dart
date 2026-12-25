@@ -94,6 +94,28 @@ void main() {
     },
   );
 
+  testWidgets('content studio opens with real aggregate overview metrics', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(1400, 1000));
+    final gateway = FakeAuthGateway.authorized({AdminRole.contentAdmin});
+    addTearDown(gateway.dispose);
+    final repository = FakeRepository();
+    await tester.pumpWidget(_app(gateway, repository: repository));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('admin-nav-content-studio')),
+    );
+    await tester.tap(find.byKey(const Key('admin-nav-content-studio')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('RelaxMet Content Studio'), findsOneWidget);
+    expect(find.byKey(const Key('studio-new-series')), findsOneWidget);
+    expect(find.byKey(const Key('studio-metric-Categories')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('content form validates bilingual fields, integers, and HTTPS', (
     tester,
   ) async {
@@ -887,6 +909,30 @@ class FakeRepository implements AdminRepository {
   @override
   Future<void> saveContent(ContentWrite write) async {
     writes.add(write);
+  }
+
+  final patches = <ContentPatch>[];
+
+  @override
+  Future<void> patchContent({
+    required ContentSchema schema,
+    required String documentId,
+    required Map<String, dynamic> patch,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  }) async {
+    patches.add(
+      ContentPatch(schema: schema, documentId: documentId, values: patch),
+    );
+  }
+
+  @override
+  Future<void> patchContentBatch({
+    required List<ContentPatch> patches,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  }) async {
+    this.patches.addAll(patches);
   }
 
   final deletes = <String>[];

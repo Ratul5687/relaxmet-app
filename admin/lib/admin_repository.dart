@@ -23,6 +23,19 @@ class ContentList {
 }
 
 @immutable
+class ContentPatch {
+  const ContentPatch({
+    required this.schema,
+    required this.documentId,
+    required this.values,
+  });
+
+  final ContentSchema schema;
+  final String documentId;
+  final Map<String, dynamic> values;
+}
+
+@immutable
 class ContentWrite {
   const ContentWrite({
     required this.schema,
@@ -51,6 +64,22 @@ abstract interface class AdminRepository {
   String newDocumentId(String collection);
 
   Future<void> saveContent(ContentWrite write);
+
+  /// Writes partial field updates (publish, feature, reorder, bulk actions) in
+  /// one atomic batch, each with its own audit log.
+  Future<void> patchContentBatch({
+    required List<ContentPatch> patches,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  });
+
+  Future<void> patchContent({
+    required ContentSchema schema,
+    required String documentId,
+    required Map<String, dynamic> patch,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  });
 
   Future<void> deleteContent({
     required ContentSchema schema,
@@ -141,6 +170,98 @@ class FirebaseAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> patchContentBatch({
+    required List<ContentPatch> patches,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  }) async {
+    if (patches.isEmpty) return;
+    if (patches.length > 200) {
+      throw ArgumentError('At most 200 records can be updated at once.');
+    }
+    final batch = _firestore.batch();
+    var scheduled = 0;
+    for (final patch in patches) {
+      final schema = patch.schema;
+      if (!schema.canWrite(roles)) {
+        throw StateError('Your role does not permit changes to this section.');
+      }
+      final id = patch.documentId.trim();
+      if (id.isEmpty || id.contains('/')) {
+        throw ArgumentError('A valid document ID is required.');
+      }
+      final values = <String, dynamic>{};
+      for (final entry in patch.values.entries) {
+        final field = schema.field(entry.key);
+        if (field == null) continue;
+        if (!schema.canEditField(field, roles)) {
+          throw StateError('${field.label} cannot be changed in this console.');
+        }
+        values[entry.key] = _toFirestoreValue(entry.value);
+      }
+      if (values.isEmpty) continue;
+      keepContentInvariants(schema, values);
+
+      final auditRef = _firestore.collection('auditLogs').doc();
+      batch.set(
+        _firestore.collection(schema.collection).doc(id),
+        <String, dynamic>{
+          ...values,
+          'auditId': auditRef.id,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'updatedBy': actorUid,
+        },
+        SetOptions(merge: true),
+      );
+      batch.set(auditRef, <String, dynamic>{
+        'actorUid': actorUid,
+        'action': 'update',
+        'targetType': schema.collection,
+        'targetId': id,
+        'details': <String, dynamic>{
+          'fields': values.keys.toList()..sort(),
+          'partial': true,
+        },
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      scheduled++;
+    }
+    if (scheduled == 0) return;
+    await batch.commit();
+  }
+
+  @override
+  Future<void> patchContent({
+    required ContentSchema schema,
+    required String documentId,
+    required Map<String, dynamic> patch,
+    required String actorUid,
+    required Set<AdminRole> roles,
+  }) => patchContentBatch(
+    patches: [
+      ContentPatch(schema: schema, documentId: documentId, values: patch),
+    ],
+    actorUid: actorUid,
+    roles: roles,
+  );
+
+  /// Keeps publishing rules identical in the console and in Firestore rules:
+  /// archived content is never public, and playlist counts always match items.
+  @visibleForTesting
+  static void keepContentInvariants(
+    ContentSchema schema,
+    Map<String, dynamic> values,
+  ) {
+    if (schema.collection == 'audioPlaylists') {
+      final items = values['items'];
+      if (items is List) values['itemCount'] = items.length;
+    }
+    if (values['archived'] == true && schema.field('published') != null) {
+      values['published'] = false;
+    }
+  }
+
+  @override
   Future<void> deleteContent({
     required ContentSchema schema,
     required String documentId,
@@ -186,6 +307,7 @@ class FirebaseAdminRepository implements AdminRepository {
     _validateRequiredFields(schema, sanitized);
     _validateProtectedFields(write, sanitized);
     _validateBusinessRules(write, sanitized);
+    keepContentInvariants(schema, sanitized);
     _assignProfessionalVerification(write, sanitized);
 
     return <String, dynamic>{

@@ -8,6 +8,7 @@ import 'auth.dart';
 import 'brand.dart';
 import 'appointments_page.dart';
 import 'content_page.dart';
+import 'content_studio_page.dart';
 import 'content_schema.dart';
 import 'dashboard_page.dart';
 import 'doctors_page.dart';
@@ -23,6 +24,7 @@ class _AdminShellState extends State<AdminShell> {
   String _selectedId = 'dashboard';
 
   static const _customSections = <String, String>{
+    'content-studio': 'Content Studio',
     'appointments-board': 'Appointments board',
     'doctors-board': 'Doctors',
     'ai-companion-settings': 'AI Companion Settings',
@@ -49,6 +51,7 @@ class _AdminShellState extends State<AdminShell> {
         'Platform overview';
 
     final Widget body = switch (_selectedId) {
+      'content-studio' => const ContentStudioPage(),
       'appointments-board' => const AppointmentsPage(),
       'doctors-board' => const DoctorsPage(),
       'ai-companion-settings' => const AiCompanionSettingsPage(),
@@ -169,6 +172,9 @@ class _AdminShellState extends State<AdminShell> {
         roles.contains(AdminRole.professionalVerifier) ||
         roles.contains(AdminRole.contentAdmin);
     return [
+      if (roles.contains(AdminRole.superAdmin) ||
+          roles.contains(AdminRole.contentAdmin))
+        'content-studio',
       if (canOperateAppointments) 'appointments-board',
       if (canOperateDoctors) 'doctors-board',
       if (roles.contains(AdminRole.superAdmin)) 'ai-companion-settings',
@@ -234,11 +240,13 @@ class _NavigationPanel extends StatelessWidget {
                 _NavigationItem(
                   id: id,
                   title: switch (id) {
+                    'content-studio' => 'Content Studio',
                     'appointments-board' => 'Appointments board',
                     'ai-companion-settings' => 'AI Companion Settings',
                     _ => 'Doctors',
                   },
                   icon: switch (id) {
+                    'content-studio' => Icons.auto_awesome_mosaic_outlined,
                     'appointments-board' => Icons.event_note_outlined,
                     'ai-companion-settings' => Icons.smart_toy_outlined,
                     _ => Icons.medical_services_outlined,
