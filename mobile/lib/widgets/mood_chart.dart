@@ -52,12 +52,19 @@ class MoodWeekChart extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(
-                    level == null ? '—' : '$level',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: level == null ? AppColors.muted : moodColor(level),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      level == null ? '—' : '$level',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: level == null
+                            ? AppColors.muted
+                            : moodColor(level),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -101,12 +108,17 @@ class MoodWeekChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 7),
-                  Text(
-                    labels[day.weekday] ?? '',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                      color: isToday ? AppColors.teal : AppColors.muted,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      labels[day.weekday] ?? '',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                        color: isToday ? AppColors.teal : AppColors.muted,
+                      ),
                     ),
                   ),
                 ],
