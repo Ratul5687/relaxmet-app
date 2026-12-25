@@ -8,6 +8,7 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/audio_catalog.dart';
 import '../data/audio_controller.dart';
+import '../data/chat_dictation.dart';
 import '../data/companion_controller.dart';
 import '../widgets/app_ui.dart';
 import 'audio_player_screen.dart';
@@ -24,6 +25,20 @@ class _CompanionScreenState extends State<CompanionScreen> {
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
+  bool _keyboardOpen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (open && !_keyboardOpen) {
+      // Keep the newest message visible when the keyboard pushes the composer up.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToEnd();
+      });
+    }
+    _keyboardOpen = open;
+  }
 
   @override
   void dispose() {
@@ -409,11 +424,13 @@ class _CompanionScreenState extends State<CompanionScreen> {
                           trackId: controller.recommendedAudioId,
                           categoryName: controller.recommendedAudioCategory,
                         ),
-                      _Composer(
-                        controller: _input,
-                        focusNode: _inputFocus,
-                        sending: controller.isSending,
-                        onSend: () => _send(controller, _input.text),
+                      RepaintBoundary(
+                        child: _Composer(
+                          controller: _input,
+                          focusNode: _inputFocus,
+                          sending: controller.isSending,
+                          onSend: () => _send(controller, _input.text),
+                        ),
                       ),
                       if (!keyboardOpen)
                         Padding(
@@ -1148,12 +1165,13 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-class _Composer extends StatelessWidget {
+class _Composer extends StatefulWidget {
   const _Composer({
     required this.controller,
     required this.focusNode,
     required this.sending,
     required this.onSend,
+    this.dictation,
   });
 
   final TextEditingController controller;
@@ -1161,10 +1179,102 @@ class _Composer extends StatelessWidget {
   final bool sending;
   final VoidCallback onSend;
 
+  /// Injected by tests; production creates its own dictation controller.
+  final ChatDictation? dictation;
+
+  @override
+  State<_Composer> createState() => _ComposerState();
+}
+
+class _ComposerState extends State<_Composer> {
+  late final ChatDictation _dictation = widget.dictation ?? ChatDictation();
+  String _prefix = '';
+  String _suffix = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _dictation.addListener(_onDictationChanged);
+  }
+
+  @override
+  void dispose() {
+    _dictation.removeListener(_onDictationChanged);
+    if (widget.dictation == null) _dictation.dispose();
+    super.dispose();
+  }
+
+  bool get _bengali => Localizations.localeOf(context).languageCode == 'bn';
+
+  void _onDictationChanged() {
+    final dictation = _dictation;
+    if (dictation.partial.isNotEmpty) _applyDictation(dictation.partial);
+    if (dictation.error != null && dictation.error != 'noSpeech') {
+      _restoreDraft();
+      final message = switch (dictation.error) {
+        'micDenied' => context.tr(
+          'মাইকের অনুমতি পাওয়া যায়নি। ফোনের সেটিংস থেকে মাইক অনুমতি দিন।',
+          'Microphone permission was not granted. Allow it in phone settings.',
+        ),
+        'unavailable' => context.tr(
+          'ভয়েস চিনতে পারেনি (নেটওয়ার্ক সমস্যা)। আবার চেষ্টা করুন।',
+          'Speech recognition is unavailable right now. Please try again.',
+        ),
+        _ => context.tr(
+          'এই ডিভাইসে ভয়েস ইনপুট চালু করা গেল না।',
+          'Voice input could not start on this device.',
+        ),
+      };
+      dictation.clearError();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _applyDictation(String spoken) {
+    final value = '$_prefix$spoken$_suffix';
+    widget.controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: (_prefix + spoken).length),
+    );
+  }
+
+  void _restoreDraft() {
+    final value = '$_prefix$_suffix';
+    widget.controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: _prefix.length),
+    );
+  }
+
+  Future<void> _toggleDictation() async {
+    if (_dictation.isListening) {
+      await _dictation.stop();
+      return;
+    }
+    final text = widget.controller.text;
+    final selection = widget.controller.selection;
+    final start = selection.start < 0 ? text.length : selection.start;
+    final end = selection.end < 0 ? text.length : selection.end;
+    _prefix = text.substring(0, start.clamp(0, text.length));
+    _suffix = text.substring(end.clamp(0, text.length));
+    widget.focusNode.requestFocus();
+    final started = await _dictation.start(
+      bengali: _bengali,
+      onText: _applyDictation,
+    );
+    if (!started && mounted) _restoreDraft();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final listening = _dictation.isListening;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
+      padding: const EdgeInsets.fromLTRB(8, 10, 14, 9),
       decoration: BoxDecoration(
         color: AppColors.navy.withValues(alpha: 0.98),
         border: const Border(top: BorderSide(color: AppColors.line)),
@@ -1172,42 +1282,58 @@ class _Composer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          IconButton(
+            key: const Key('companion-dictate'),
+            tooltip: listening
+                ? context.tr('ভয়েস বন্ধ করুন', 'Stop dictation')
+                : context.tr('বাংলায় বলে লিখুন', 'Dictate in Bangla'),
+            onPressed: _toggleDictation,
+            icon: Icon(
+              listening ? Icons.stop_circle_rounded : Icons.mic_rounded,
+            ),
+            color: listening ? AppColors.coral : AppColors.cyan,
+          ),
+          const SizedBox(width: 2),
           Expanded(
-            child: TextField(
-              key: const Key('companion-input'),
-              controller: controller,
-              focusNode: focusNode,
-              // The composer stays editable at all times: disabling it blocked
-              // typing, selection and paste while the AI connection was being
-              // checked or a reply was still streaming in.
-              enabled: true,
-              readOnly: false,
-              enableInteractiveSelection: true,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              minLines: 1,
-              maxLines: 5,
-              maxLength: 4000,
-              buildCounter: (
-                _, {
-                required currentLength,
-                required isFocused,
-                maxLength,
-              }) => null,
-              onTap: focusNode.requestFocus,
-              style: const TextStyle(color: AppColors.ink),
-              cursorColor: AppColors.cyan,
-              decoration: InputDecoration(
-                hintText: context.tr(
-                  'আপনার মন খুলে লিখুন…',
-                  'Write what is on your mind…',
-                ),
-                hintStyle: const TextStyle(color: AppColors.muted),
-                fillColor: AppColors.navySoft.withValues(alpha: 0.72),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 13,
+            // Tapping anywhere in the box focuses the field, so the keyboard
+            // opens even when the tap lands on the padding around the text.
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: widget.focusNode.requestFocus,
+              child: TextField(
+                key: const Key('companion-input'),
+                controller: widget.controller,
+                focusNode: widget.focusNode,
+                enabled: true,
+                readOnly: false,
+                enableInteractiveSelection: true,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                textCapitalization: TextCapitalization.sentences,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 4000,
+                // Keeps the caret clear of the keyboard while it is open.
+                scrollPadding: const EdgeInsets.only(bottom: 32),
+                buildCounter: (
+                  _, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => null,
+                style: const TextStyle(color: AppColors.ink),
+                cursorColor: AppColors.cyan,
+                decoration: InputDecoration(
+                  hintText: context.tr(
+                    'আপনার মন খুলে লিখুন…',
+                    'Write what is on your mind…',
+                  ),
+                  hintStyle: const TextStyle(color: AppColors.muted),
+                  fillColor: AppColors.navySoft.withValues(alpha: 0.72),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
                 ),
               ),
             ),
@@ -1216,12 +1342,12 @@ class _Composer extends StatelessWidget {
           SizedBox.square(
             dimension: 50,
             child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
+              valueListenable: widget.controller,
               builder: (context, value, _) {
-                final canSend = value.text.trim().isNotEmpty && !sending;
+                final canSend = value.text.trim().isNotEmpty && !widget.sending;
                 return FilledButton(
                   key: const Key('companion-send'),
-                  onPressed: canSend ? onSend : null,
+                  onPressed: canSend ? widget.onSend : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.cyan,
                     foregroundColor: AppColors.midnight,
@@ -1232,7 +1358,7 @@ class _Composer extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: sending
+                  child: widget.sending
                       ? const SizedBox.square(
                           dimension: 20,
                           child: CircularProgressIndicator(

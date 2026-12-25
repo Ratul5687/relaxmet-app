@@ -555,4 +555,42 @@ void main() {
     expect(emptySend.onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('tapping the composer focuses it and opens the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = await signedInState();
+    await tester.pumpWidget(
+      RelaxMetApp(state: state, companion: CompanionController.preview()),
+    );
+    await tester.tap(find.byKey(const Key('home-companion-card')));
+    await tester.pumpAndSettle();
+
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    await tester.tap(find.byKey(const Key('companion-input')));
+    await tester.pump();
+
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('companion-input')),
+    );
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    // Bangla dictation lives next to the field and never auto-sends.
+    expect(find.byKey(const Key('companion-dictate')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('companion-input')),
+      'আজ অনেক চাপ লাগছে',
+    );
+    await tester.pump();
+    expect(find.text('আজ অনেক চাপ লাগছে'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
