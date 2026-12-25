@@ -10,6 +10,18 @@ import '../widgets/mood_chart.dart';
 
 const _moodEmojis = ['😣', '😔', '😐', '🙂', '😄'];
 
+/// Pastel fill for a mood chip, paired with the darker accent from
+/// `moodColor(level)` for the border and icon.
+Color _moodChipTint(int level) {
+  return switch (level) {
+    1 => AppColors.roseSoft,
+    2 => AppColors.peachSoft,
+    3 => AppColors.amberSoft,
+    4 => AppColors.mintSoft,
+    _ => AppColors.lavenderSoft,
+  };
+}
+
 class MoodScreen extends StatefulWidget {
   const MoodScreen({super.key});
 
@@ -284,22 +296,12 @@ class _CheckInCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF29265F), Color(0xFF1A2D54), AppColors.navy],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.lavender.withValues(alpha: 0.25)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.lavender.withValues(alpha: 0.16),
-            blurRadius: 30,
-            offset: const Offset(0, 14),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,8 +311,9 @@ class _CheckInCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   context.tr('আজ কেমন লাগছে?', 'How do you feel today?'),
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(color: Colors.white),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
               if (streak > 0)
@@ -320,7 +323,7 @@ class _CheckInCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
+                    color: AppColors.amberSoft,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -329,13 +332,13 @@ class _CheckInCard extends StatelessWidget {
                       const Icon(
                         Icons.local_fire_department_rounded,
                         size: 15,
-                        color: Color(0xFFFFD8A8),
+                        color: Color(0xFF8A6420),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '$streak',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFF8A6420),
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
@@ -368,31 +371,31 @@ class _CheckInCard extends StatelessWidget {
             controller: note,
             maxLines: 2,
             maxLength: 180,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
-            cursorColor: Colors.white,
+            style: const TextStyle(color: AppColors.ink, fontSize: 14),
+            cursorColor: AppColors.teal,
             decoration: InputDecoration(
               counterStyle: const TextStyle(
-                color: Colors.white54,
+                color: AppColors.faint,
                 fontSize: 11,
               ),
               hintText: context.tr(
                 'চাইলে লিখে রাখুন কেন এমন লাগছে…',
                 'Optionally note what is behind this feeling…',
               ),
-              hintStyle: const TextStyle(color: Colors.white60, fontSize: 13),
+              hintStyle: const TextStyle(color: AppColors.faint, fontSize: 13),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.1),
+              fillColor: AppColors.softFill,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Colors.white24),
+                borderSide: const BorderSide(color: AppColors.line),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.cyan, width: 1.5),
+                borderSide: const BorderSide(color: AppColors.teal, width: 1.5),
               ),
             ),
           ),
@@ -414,7 +417,7 @@ class _CheckInCard extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.check_circle_rounded,
-                  color: Color(0xFFBFEBDD),
+                  color: AppColors.teal,
                   size: 17,
                 ),
                 const SizedBox(width: 7),
@@ -426,7 +429,10 @@ class _CheckInCard extends StatelessWidget {
                         ) +
                         moodLabel(savedLevel!, bengali),
                     key: const Key('mood-saved-label'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -453,6 +459,7 @@ class _MoodOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = moodColor(level);
     return Semantics(
       button: true,
       selected: selected,
@@ -465,29 +472,18 @@ class _MoodOption extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 1),
           decoration: BoxDecoration(
-            color: selected ? null : Colors.white.withValues(alpha: 0.045),
-            gradient: selected
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.cyan.withValues(alpha: 0.24),
-                      AppColors.lavender.withValues(alpha: 0.22),
-                    ],
-                  )
-                : null,
+            color: _moodChipTint(level),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected
-                  ? AppColors.cyan.withValues(alpha: 0.9)
-                  : Colors.white.withValues(alpha: 0.07),
-              width: 1.3,
+              color: selected ? accent : AppColors.line,
+              width: selected ? 1.6 : 1.0,
             ),
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: AppColors.cyan.withValues(alpha: 0.18),
-                      blurRadius: 18,
+                      color: accent.withValues(alpha: 0.18),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
                     ),
                   ]
                 : null,
@@ -504,7 +500,7 @@ class _MoodOption extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: selected ? Colors.white : Colors.white60,
+                  color: selected ? AppColors.ink : AppColors.muted,
                   fontSize: 9.5,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                 ),
@@ -533,7 +529,7 @@ class _StatCard extends StatelessWidget {
     return GlassPanel(
       radius: 20,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      color: AppColors.card.withValues(alpha: 0.78),
+      color: AppColors.surface,
       child: Column(
         children: [
           Container(
@@ -541,15 +537,10 @@ class _StatCard extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.cyan.withValues(alpha: 0.16),
-                  AppColors.lavender.withValues(alpha: 0.16),
-                ],
-              ),
+              color: AppColors.mintSoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, size: 19, color: AppColors.cyan),
+            child: Icon(icon, size: 19, color: AppColors.tealDark),
           ),
           const SizedBox(height: 8),
           Text(
@@ -588,9 +579,9 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassPanel(
-      radius: 24,
+      radius: AppRadius.card,
       padding: const EdgeInsets.all(18),
-      color: AppColors.card.withValues(alpha: 0.82),
+      color: AppColors.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

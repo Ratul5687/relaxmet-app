@@ -24,15 +24,16 @@ class RemoteContentStatus extends StatelessWidget {
     if (!hasError && !remote.isLoading && !remote.isUsingCachedContent) {
       return const SizedBox.shrink();
     }
-    final color = hasError ? AppColors.coral : AppColors.cyan;
+    final accent = hasError ? const Color(0xFF8C3F49) : AppColors.tealDark;
+    final tint = hasError ? AppColors.roseSoft : AppColors.tealSoft;
     return Container(
       key: const Key('remote-content-status'),
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
+        color: tint,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
+        border: Border.all(color: accent.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +52,7 @@ class RemoteContentStatus extends StatelessWidget {
                     ? Icons.offline_bolt_outlined
                     : Icons.sync_rounded,
                 size: 19,
-                color: color,
+                color: accent,
               ),
               const SizedBox(width: 9),
               Expanded(

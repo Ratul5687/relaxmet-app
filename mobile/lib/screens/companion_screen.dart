@@ -830,7 +830,7 @@ class _WelcomeView extends StatelessWidget {
           'RELAXMET AI',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: AppColors.cyan.withValues(alpha: 0.9),
+            color: AppColors.tealDark.withValues(alpha: 0.9),
             fontSize: 10,
             fontWeight: FontWeight.w800,
             letterSpacing: 2.2,
@@ -883,7 +883,7 @@ class _SuggestionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.card.withValues(alpha: 0.72),
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: AppColors.line),
@@ -898,7 +898,7 @@ class _SuggestionTile extends StatelessWidget {
               const Icon(
                 Icons.format_quote_rounded,
                 size: 18,
-                color: AppColors.cyan,
+                color: AppColors.teal,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1023,14 +1023,14 @@ class _AudioRecommendation extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
       child: Material(
-        color: AppColors.cyan.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.tealSoft,
+        borderRadius: BorderRadius.circular(16),
         child: ListTile(
           key: const Key('companion-audio-recommendation'),
           dense: true,
           leading: Icon(
             playable ? Icons.headphones_outlined : Icons.lock_outline_rounded,
-            color: playable ? AppColors.cyan : AppColors.muted,
+            color: playable ? AppColors.tealDark : AppColors.muted,
           ),
           title: Text(
             track.title(bengali),
@@ -1069,10 +1069,10 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.isUser;
     final color = isUser
-        ? AppColors.cyan
+        ? AppColors.tealSoft
         : message.crisis
-        ? AppColors.coral.withValues(alpha: 0.1)
-        : AppColors.card.withValues(alpha: 0.9);
+        ? AppColors.roseSoft
+        : AppColors.surface;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -1144,10 +1144,10 @@ class _MessageBubble extends StatelessWidget {
                   ],
                   Text(
                     message.text,
-                    style: TextStyle(
-                      color: isUser ? AppColors.midnight : AppColors.ink,
+                    style: const TextStyle(
+                      color: AppColors.ink,
                       fontSize: 13.5,
-                      height: 1.55,
+                      height: 1.6,
                     ),
                   ),
                 ],
@@ -1274,10 +1274,12 @@ class _ComposerState extends State<_Composer> {
   Widget build(BuildContext context) {
     final listening = _dictation.isListening;
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 10, 14, 9),
+      padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
       decoration: BoxDecoration(
-        color: AppColors.navy.withValues(alpha: 0.98),
+        color: AppColors.surface.withValues(alpha: 0.98),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: const Border(top: BorderSide(color: AppColors.line)),
+        boxShadow: AppShadows.soft,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1291,9 +1293,14 @@ class _ComposerState extends State<_Composer> {
             icon: Icon(
               listening ? Icons.stop_circle_rounded : Icons.mic_rounded,
             ),
-            color: listening ? AppColors.coral : AppColors.cyan,
+            style: IconButton.styleFrom(
+              backgroundColor: listening
+                  ? AppColors.roseSoft
+                  : AppColors.tealSoft,
+              foregroundColor: listening ? AppColors.coral : AppColors.tealDark,
+            ),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
           Expanded(
             // Tapping anywhere in the box focuses the field, so the keyboard
             // opens even when the tap lands on the padding around the text.
@@ -1321,18 +1328,36 @@ class _ComposerState extends State<_Composer> {
                   required isFocused,
                   maxLength,
                 }) => null,
-                style: const TextStyle(color: AppColors.ink),
-                cursorColor: AppColors.cyan,
+                style: const TextStyle(color: AppColors.ink, fontSize: 13.5),
+                cursorColor: AppColors.teal,
                 decoration: InputDecoration(
                   hintText: context.tr(
-                    'আপনার মন খুলে লিখুন…',
-                    'Write what is on your mind…',
+                    'আপনার মনের কথা খুলে লিখুন...',
+                    'Write what is on your mind...',
                   ),
-                  hintStyle: const TextStyle(color: AppColors.muted),
-                  fillColor: AppColors.navySoft.withValues(alpha: 0.72),
+                  hintStyle: const TextStyle(
+                    color: AppColors.faint,
+                    fontSize: 13,
+                  ),
+                  fillColor: AppColors.surfaceAlt,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 13,
+                    vertical: 14,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: AppColors.teal,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -1349,9 +1374,10 @@ class _ComposerState extends State<_Composer> {
                   key: const Key('companion-send'),
                   onPressed: canSend ? widget.onSend : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.cyan,
-                    foregroundColor: AppColors.midnight,
-                    disabledBackgroundColor: AppColors.line,
+                    backgroundColor: AppColors.teal,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.softFill,
+                    disabledForegroundColor: AppColors.faint,
                     minimumSize: Size.zero,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
@@ -1363,7 +1389,7 @@ class _ComposerState extends State<_Composer> {
                           dimension: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: AppColors.midnight,
+                            color: Colors.white,
                           ),
                         )
                       : const Icon(Icons.arrow_upward_rounded, size: 21),

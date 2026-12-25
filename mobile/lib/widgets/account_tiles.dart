@@ -45,7 +45,8 @@ class AccountActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? AppColors.coral : AppColors.cyan;
+    final accent = destructive ? const Color(0xFF8C3F49) : AppColors.tealDark;
+    final tint = destructive ? AppColors.roseSoft : AppColors.tealSoft;
     return GlassPanel(
       padding: EdgeInsets.zero,
       radius: 22,
@@ -58,11 +59,11 @@ class AccountActionTile extends StatelessWidget {
               width: 43,
               height: 43,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.09),
+                color: tint,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: color.withValues(alpha: 0.13)),
+                border: Border.all(color: accent.withValues(alpha: 0.16)),
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(icon, color: accent, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -72,7 +73,7 @@ class AccountActionTile extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: destructive ? AppColors.coral : AppColors.ink,
+                      color: destructive ? accent : AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 4),

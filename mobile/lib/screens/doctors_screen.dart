@@ -65,11 +65,7 @@ class DoctorsScreen extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF111D43),
-                    Color(0xFF293675),
-                    Color(0xFF51457F),
-                  ],
+                  colors: [AppColors.lavenderSoft, AppColors.mintSoft],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,15 +76,13 @@ class DoctorsScreen extends StatelessWidget {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: Colors.white.withValues(alpha: 0.78),
                             borderRadius: BorderRadius.circular(15),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
+                            border: Border.all(color: AppColors.line),
                           ),
                           child: const Icon(
                             Icons.verified_user_outlined,
-                            color: AppColors.cyan,
+                            color: Color(0xFF5A4A8E),
                             size: 23,
                           ),
                         ),
@@ -102,6 +96,7 @@ class DoctorsScreen extends StatelessWidget {
                                 'Verified profiles only',
                               ),
                               icon: Icons.shield_outlined,
+                              color: AppColors.tealDark,
                             ),
                           ),
                         ),
@@ -116,7 +111,7 @@ class DoctorsScreen extends StatelessWidget {
                       key: const Key('doctors-principle'),
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
-                            color: Colors.white,
+                            color: AppColors.ink,
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             height: 1.25,
@@ -129,7 +124,7 @@ class DoctorsScreen extends StatelessWidget {
                         'No doctor appears here until registration, identity, and consent have been checked.',
                       ),
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.muted,
                         fontSize: 12.5,
                         height: 1.55,
                       ),
@@ -173,11 +168,9 @@ class DoctorsScreen extends StatelessWidget {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.navySoft.withValues(alpha: 0.88),
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: AppColors.lavender.withValues(alpha: 0.2),
-                        ),
+                        border: Border.all(color: AppColors.line),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -216,13 +209,13 @@ class DoctorsScreen extends StatelessWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.cyan.withValues(alpha: 0.1),
+                            color: AppColors.mintSoft,
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: const Icon(
                             Icons.fact_check_outlined,
                             size: 21,
-                            color: AppColors.cyan,
+                            color: Color(0xFF2C6B57),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -269,14 +262,14 @@ class DoctorsScreen extends StatelessWidget {
               GlassPanel(
                 padding: const EdgeInsets.all(16),
                 radius: 18,
-                color: AppColors.coral.withValues(alpha: 0.045),
+                color: AppColors.roseSoft,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
                       Icons.emergency_outlined,
                       size: 19,
-                      color: AppColors.coral,
+                      color: Color(0xFF8C3F49),
                     ),
                     const SizedBox(width: 11),
                     Expanded(
@@ -316,21 +309,18 @@ class _EmptyDoctors extends StatelessWidget {
             width: 82,
             height: 82,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
+              gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  AppColors.cyan.withValues(alpha: 0.18),
-                  AppColors.lavender.withValues(alpha: 0.14),
-                ],
+                colors: [AppColors.mintSoft, AppColors.lavenderSoft],
               ),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: AppColors.cyan.withValues(alpha: 0.22)),
+              border: Border.all(color: AppColors.line),
             ),
             child: const Icon(
               Icons.medical_services_outlined,
               size: 35,
-              color: AppColors.cyan,
+              color: Color(0xFF2C6B57),
             ),
           ),
           const SizedBox(height: 18),
@@ -537,10 +527,10 @@ class _DoctorCardState extends State<_DoctorCard> {
                   height: 68,
                   child: photoUrl == null
                       ? const ColoredBox(
-                          color: AppColors.navySoft,
+                          color: AppColors.surfaceAlt,
                           child: Icon(
                             Icons.person_outline_rounded,
-                            color: AppColors.cyan,
+                            color: Color(0xFF2C6B57),
                             size: 32,
                           ),
                         )
@@ -548,10 +538,10 @@ class _DoctorCardState extends State<_DoctorCard> {
                           photoUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const ColoredBox(
-                            color: AppColors.navySoft,
+                            color: AppColors.surfaceAlt,
                             child: Icon(
                               Icons.person_outline_rounded,
-                              color: AppColors.cyan,
+                              color: Color(0xFF2C6B57),
                               size: 32,
                             ),
                           ),
@@ -572,7 +562,7 @@ class _DoctorCardState extends State<_DoctorCard> {
                     Text(
                       doctor.specialty(bengali),
                       style: const TextStyle(
-                        color: AppColors.cyan,
+                        color: AppColors.tealDark,
                         fontSize: 12.5,
                       ),
                     ),
@@ -588,7 +578,7 @@ class _DoctorCardState extends State<_DoctorCard> {
               ),
               const Icon(
                 Icons.verified_rounded,
-                color: AppColors.cyan,
+                color: AppColors.tealDark,
                 size: 21,
               ),
             ],
@@ -788,7 +778,7 @@ class _DoctorCardState extends State<_DoctorCard> {
               ),
               key: Key('doctor-request-success-${doctor.id}'),
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.cyan),
+                  ?.copyWith(color: AppColors.tealDark),
             ),
           ],
           const SizedBox(height: 7),
@@ -828,7 +818,7 @@ class _StepRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.cyan, AppColors.lavender],
+              colors: [AppColors.tealSoft, AppColors.lavenderSoft],
             ),
             shape: BoxShape.circle,
           ),
@@ -837,7 +827,7 @@ class _StepRow extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
-              color: AppColors.midnight,
+              color: AppColors.tealDark,
             ),
           ),
         ),

@@ -162,7 +162,7 @@ class PharmacyScreen extends StatelessWidget {
                           GlassPanel(
                             padding: const EdgeInsets.all(17),
                             radius: 19,
-                            color: AppColors.amber.withValues(alpha: 0.045),
+                            color: AppColors.amberSoft,
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -170,15 +170,13 @@ class PharmacyScreen extends StatelessWidget {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    color: AppColors.amber.withValues(
-                                      alpha: 0.1,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.75),
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                   child: const Icon(
                                     Icons.info_outline_rounded,
                                     size: 19,
-                                    color: AppColors.amber,
+                                    color: Color(0xFF8A6420),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -228,14 +226,12 @@ class PharmacyScreen extends StatelessWidget {
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
-                                      color: AppColors.lavender.withValues(
-                                        alpha: 0.1,
-                                      ),
+                                      color: AppColors.lavenderSoft,
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: const Icon(
                                       Icons.receipt_long_outlined,
-                                      color: AppColors.lavender,
+                                      color: Color(0xFF5A4A8E),
                                     ),
                                   ),
                                   const SizedBox(width: 14),
@@ -291,7 +287,7 @@ class _DemoBanner extends StatelessWidget {
       child: GlassPanel(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         radius: 18,
-        color: AppColors.navySoft.withValues(alpha: 0.82),
+        color: AppColors.mintSoft,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -299,13 +295,13 @@ class _DemoBanner extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: AppColors.cyan.withValues(alpha: 0.1),
+                color: Colors.white.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: const Icon(
                 Icons.science_outlined,
                 size: 18,
-                color: AppColors.cyan,
+                color: Color(0xFF2C6B57),
               ),
             ),
             const SizedBox(width: 11),
@@ -353,7 +349,9 @@ class _MedicineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = item.id.length.isEven ? AppColors.cyan : AppColors.amber;
+    final accent = item.id.length.isEven
+        ? const Color(0xFF2C6B57)
+        : const Color(0xFF8A6420);
     return GlassPanel(
       padding: const EdgeInsets.all(18),
       radius: 22,
@@ -431,9 +429,9 @@ class _MedicineCard extends StatelessWidget {
                 onPressed: onAdd,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 44),
-                  backgroundColor: AppColors.cyan.withValues(alpha: 0.045),
+                  backgroundColor: AppColors.tealSoft,
                   side: BorderSide(
-                    color: AppColors.cyan.withValues(alpha: 0.28),
+                    color: AppColors.teal.withValues(alpha: 0.22),
                   ),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
@@ -444,11 +442,9 @@ class _MedicineCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: AppColors.midnight.withValues(alpha: 0.38),
+                color: AppColors.softFill,
                 borderRadius: BorderRadius.circular(17),
-                border: Border.all(
-                  color: AppColors.cyan.withValues(alpha: 0.16),
-                ),
+                border: Border.all(color: AppColors.line),
               ),
               child: Row(
                 children: [
@@ -485,8 +481,8 @@ class _MedicineCard extends StatelessWidget {
                     key: Key('pharmacy-plus-${item.id}'),
                     onPressed: onPlus,
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.cyan,
-                      foregroundColor: AppColors.midnight,
+                      backgroundColor: AppColors.teal,
+                      foregroundColor: Colors.white,
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
                     constraints: const BoxConstraints.tightFor(
@@ -502,7 +498,7 @@ class _MedicineCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.cyan,
+                        color: AppColors.tealDark,
                       ),
                     ),
                   ),
@@ -532,15 +528,9 @@ class _CartBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 13, 20, 13),
       decoration: BoxDecoration(
-        color: AppColors.navy.withValues(alpha: 0.98),
+        color: AppColors.surface,
         border: const Border(top: BorderSide(color: AppColors.line)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 24,
-            offset: const Offset(0, -8),
-          ),
-        ],
+        boxShadow: AppShadows.nav,
       ),
       child: SafeArea(
         top: false,
@@ -550,10 +540,10 @@ class _CartBar extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppColors.cyan.withValues(alpha: 0.1),
+                color: AppColors.tealSoft,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: AppColors.cyan.withValues(alpha: 0.18),
+                  color: AppColors.teal.withValues(alpha: 0.18),
                 ),
               ),
               child: Stack(
@@ -562,7 +552,7 @@ class _CartBar extends StatelessWidget {
                   const Icon(
                     Icons.shopping_bag_outlined,
                     size: 22,
-                    color: AppColors.cyan,
+                    color: AppColors.tealDark,
                   ),
                   if (count > 0)
                     Positioned(
@@ -656,7 +646,7 @@ class _OrderCard extends StatelessWidget {
               StatusPill(
                 label: context.tr('পাঠানো হয়নি', 'Not sent'),
                 icon: Icons.cloud_off_outlined,
-                color: AppColors.amber,
+                color: const Color(0xFF8A6420),
               ),
             ],
           ),

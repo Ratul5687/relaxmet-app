@@ -100,7 +100,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: const BrandName(compact: true, onDark: true),
+                            child: const BrandName(compact: true),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -120,15 +120,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         height: 126,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.cyan.withValues(alpha: 0.35),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.lavender.withValues(alpha: 0.25),
-                              blurRadius: 34,
-                            ),
-                          ],
+                          color: AppColors.surface,
+                          border: Border.all(color: AppColors.line),
+                          boxShadow: AppShadows.lifted,
                         ),
                         child: ClipOval(
                           child: Image.asset(
@@ -288,21 +282,26 @@ class _AuthScreenState extends State<AuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.coral.withValues(alpha: 0.08),
+                          color: AppColors.roseSoft,
                           borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFF8C3F49).withValues(
+                              alpha: 0.22,
+                            ),
+                          ),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               Icons.error_outline,
-                              color: AppColors.coral,
+                              color: Color(0xFF8C3F49),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 _error!,
                                 style: const TextStyle(
-                                  color: AppColors.coral,
+                                  color: Color(0xFF8C3F49),
                                   height: 1.4,
                                 ),
                               ),
@@ -348,15 +347,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppColors.mint,
+                        color: AppColors.mintSoft,
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.line),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(
                             Icons.shield_outlined,
-                            color: AppColors.pine,
+                            color: Color(0xFF2C6B57),
                             size: 21,
                           ),
                           const SizedBox(width: 10),
@@ -367,7 +367,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 'This is not cloud authentication. A password hash is kept in device secure storage; no online account is created.',
                               ),
                               style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(height: 1.5),
+                                  ?.copyWith(height: 1.5, color: AppColors.ink),
                             ),
                           ),
                         ],

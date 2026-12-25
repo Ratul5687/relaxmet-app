@@ -81,14 +81,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ];
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF7F8FF), Color(0xFFE9F0FF), Color(0xFFE3F5F4)],
-          ),
-        ),
+      body: AppAmbientBackground(
         child: SafeArea(
           child: Column(
             children: [
@@ -145,8 +138,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             margin: const EdgeInsets.symmetric(horizontal: 3),
                             decoration: BoxDecoration(
                               color: index == _page
-                                  ? AppColors.cyanDark
-                                  : const Color(0xFFCAD6E6),
+                                  ? AppColors.teal
+                                  : AppColors.line,
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
@@ -173,7 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         TextButton(
                           onPressed: state.completeOnboarding,
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF61718C),
+                            foregroundColor: AppColors.muted,
                           ),
                           child: Text(
                             context.tr('এড়িয়ে যান', 'Skip for now'),
@@ -220,14 +213,14 @@ class _OnboardingPage extends StatelessWidget {
                 key: Key('onboarding-title-$index'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium
-                    ?.copyWith(color: AppColors.lightInk, fontSize: 25),
+                    ?.copyWith(color: AppColors.ink, fontSize: 25),
               ),
               const SizedBox(height: 10),
               Text(
                 body,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF61718C),
+                  color: AppColors.muted,
                   fontSize: 13.5,
                   height: 1.55,
                 ),
@@ -237,13 +230,7 @@ class _OnboardingPage extends StatelessWidget {
                 height: 310,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(34),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.lavender.withValues(alpha: 0.22),
-                      blurRadius: 34,
-                      offset: const Offset(0, 16),
-                    ),
-                  ],
+                  boxShadow: AppShadows.lifted,
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(34),
@@ -263,16 +250,17 @@ class _OnboardingPage extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.74),
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFDCE5F3)),
+                  border: Border.all(color: AppColors.line),
+                  boxShadow: AppShadows.soft,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
                       Icons.check_circle_rounded,
-                      color: AppColors.cyanDark,
+                      color: AppColors.teal,
                       size: 20,
                     ),
                     const SizedBox(width: 9),
@@ -280,7 +268,7 @@ class _OnboardingPage extends StatelessWidget {
                       child: Text(
                         feature,
                         style: const TextStyle(
-                          color: AppColors.lightInk,
+                          color: AppColors.ink,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),

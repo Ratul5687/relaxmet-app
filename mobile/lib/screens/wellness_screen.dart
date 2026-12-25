@@ -143,7 +143,7 @@ class WellnessScreen extends StatelessWidget {
                             const Icon(
                               Icons.shield_outlined,
                               size: 20,
-                              color: AppColors.pine,
+                              color: AppColors.tealDark,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -192,14 +192,8 @@ class _Hero extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.lavender.withValues(alpha: 0.28)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.lavender.withValues(alpha: 0.16),
-            blurRadius: 30,
-            offset: const Offset(0, 14),
-          ),
-        ],
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.lifted,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(29),
@@ -219,9 +213,9 @@ class _Hero extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xF2050F20),
-                      Color(0xDC10233D),
-                      Color(0xE52A2454),
+                      Color(0xEFFAF5EC),
+                      Color(0xE8EFEAF9),
+                      Color(0xE2FBE2D2),
                     ],
                   ),
                 ),
@@ -245,6 +239,7 @@ class _Hero extends StatelessWidget {
                                 'Pause for a minute',
                               ),
                               icon: Icons.air_rounded,
+                              color: AppColors.tealDark,
                             ),
                             const SizedBox(height: 13),
                             Text(
@@ -254,7 +249,7 @@ class _Hero extends StatelessWidget {
                               ),
                               style: Theme.of(context).textTheme.headlineSmall
                                   ?.copyWith(
-                                    color: Colors.white,
+                                    color: AppColors.ink,
                                     fontSize: 24,
                                     letterSpacing: -0.35,
                                   ),
@@ -286,15 +281,9 @@ class _Hero extends StatelessWidget {
                               height: 92,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: AppColors.navy.withValues(alpha: 0.5),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.lavender.withValues(
-                                      alpha: 0.22,
-                                    ),
-                                    blurRadius: 24,
-                                  ),
-                                ],
+                                color: Colors.white.withValues(alpha: 0.78),
+                                border: Border.all(color: AppColors.line),
+                                boxShadow: AppShadows.soft,
                               ),
                             ),
                             SizedBox(
@@ -303,10 +292,8 @@ class _Hero extends StatelessWidget {
                               child: CircularProgressIndicator(
                                 value: (streak / 7).clamp(0.0, 1.0),
                                 strokeWidth: 5,
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: 0.12,
-                                ),
-                                color: AppColors.cyan,
+                                backgroundColor: AppColors.line,
+                                color: AppColors.teal,
                               ),
                             ),
                             Column(
@@ -315,7 +302,7 @@ class _Hero extends StatelessWidget {
                                 Text(
                                   '$streak',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.ink,
                                     fontSize: 25,
                                     fontWeight: FontWeight.w900,
                                     height: 1,
@@ -378,22 +365,16 @@ class _HeroStat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.cyan.withValues(alpha: 0.1),
-              AppColors.lavender.withValues(alpha: 0.1),
-            ],
-          ),
-          color: AppColors.navy.withValues(alpha: 0.3),
+          color: Colors.white.withValues(alpha: 0.78),
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          border: Border.all(color: AppColors.line),
         ),
         child: Column(
           children: [
             Text(
               value,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.ink,
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
@@ -402,7 +383,7 @@ class _HeroStat extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              style: const TextStyle(color: AppColors.muted, fontSize: 10),
             ),
           ],
         ),
@@ -472,16 +453,18 @@ class _ActivityCard extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  AppColors.cyan.withValues(alpha: 0.22),
-                  AppColors.lavender.withValues(alpha: 0.2),
+                  isBreathing ? AppColors.mintSoft : AppColors.lavenderSoft,
+                  AppColors.surface,
                 ],
               ),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.cyan.withValues(alpha: 0.16)),
+              border: Border.all(color: AppColors.line),
             ),
             child: Icon(
               isBreathing ? Icons.air_rounded : Icons.spa_rounded,
-              color: isBreathing ? AppColors.cyan : AppColors.lavender,
+              color: isBreathing
+                  ? const Color(0xFF2C6B57)
+                  : const Color(0xFF5A4A8E),
               size: 23,
             ),
           ),
@@ -502,7 +485,7 @@ class _ActivityCard extends StatelessWidget {
                     const Icon(
                       Icons.arrow_forward_rounded,
                       size: 18,
-                      color: AppColors.cyan,
+                      color: AppColors.tealDark,
                     ),
                   ],
                 ),
@@ -566,14 +549,14 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.midnight.withValues(alpha: 0.28),
+        color: AppColors.softFill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.line.withValues(alpha: 0.65)),
+        border: Border.all(color: AppColors.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: AppColors.cyan),
+          Icon(icon, size: 12, color: AppColors.tealDark),
           const SizedBox(width: 4),
           Text(
             label,

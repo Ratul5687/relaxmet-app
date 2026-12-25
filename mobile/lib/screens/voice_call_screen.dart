@@ -91,9 +91,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.cyan.withValues(alpha: 0.45),
-                ),
+                border: Border.all(color: AppColors.line),
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -150,7 +148,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen>
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.cyan,
+                    color: AppColors.tealDark,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -262,10 +260,7 @@ class _StageCard extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          AppColors.card.withValues(alpha: 0.96),
-          AppColors.navySoft.withValues(alpha: 0.9),
-        ],
+        colors: [AppColors.surface, AppColors.surfaceAlt],
       ),
       child: Column(
         children: [
@@ -501,7 +496,7 @@ class _MicPanel extends StatelessWidget {
     final Color accent;
     final String label;
     if (muted) {
-      accent = AppColors.coral;
+      accent = const Color(0xFF8C3F49);
       label = bengali ? 'মাইক বন্ধ (মিউট)' : 'Microphone muted';
     } else if (listening) {
       accent = AppColors.cyan;
@@ -585,12 +580,10 @@ class _MuteButton extends StatelessWidget {
         key: const Key('voice-call-mute'),
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          foregroundColor: muted ? AppColors.midnight : AppColors.ink,
-          backgroundColor: muted
-              ? AppColors.coral.withValues(alpha: 0.9)
-              : Colors.transparent,
+          foregroundColor: muted ? const Color(0xFF8C3F49) : AppColors.ink,
+          backgroundColor: muted ? AppColors.roseSoft : Colors.transparent,
           side: BorderSide(
-            color: (muted ? AppColors.coral : AppColors.line).withValues(
+            color: (muted ? const Color(0xFF8C3F49) : AppColors.line).withValues(
               alpha: 0.7,
             ),
           ),
@@ -626,8 +619,10 @@ class _EndCallButton extends StatelessWidget {
         key: const Key('voice-call-end'),
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.coral,
-          side: BorderSide(color: AppColors.coral.withValues(alpha: 0.5)),
+          foregroundColor: const Color(0xFF8C3F49),
+          side: BorderSide(
+            color: const Color(0xFF8C3F49).withValues(alpha: 0.45),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -661,8 +656,8 @@ class _PrimaryAction extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: onTap,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.cyan,
-          foregroundColor: AppColors.midnight,
+          backgroundColor: AppColors.teal,
+          foregroundColor: AppColors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
@@ -782,7 +777,7 @@ _PhaseVisual _phaseVisual(VoiceCallPhase phase, bool bengali) {
             ? 'থামাতে চাইলে আবার বোতাম চাপুন।'
             : 'Press the button again to interrupt.',
         Icons.volume_up_rounded,
-        AppColors.cyan,
+        AppColors.lavender,
       );
   }
 }

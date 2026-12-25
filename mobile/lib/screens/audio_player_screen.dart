@@ -37,16 +37,16 @@ class AudioPlayerScreen extends StatelessWidget {
 
     return Scaffold(
       key: const Key('audio-player-screen'),
-      backgroundColor: AppColors.midnight,
+      backgroundColor: AppColors.canvas,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              gradient.first.withValues(alpha: 0.5),
-              AppColors.midnight,
-              AppColors.navy,
+              gradient.last.withValues(alpha: 0.18),
+              AppColors.canvas,
+              AppColors.canvasDeep,
             ],
           ),
         ),
@@ -72,7 +72,7 @@ class AudioPlayerScreen extends StatelessWidget {
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(
                             Icons.keyboard_arrow_down_rounded,
-                            color: Colors.white,
+                            color: AppColors.ink,
                             size: 29,
                           ),
                         ),
@@ -80,7 +80,7 @@ class AudioPlayerScreen extends StatelessWidget {
                         Text(
                           context.tr('এখন চলছে', 'Now playing'),
                           style: const TextStyle(
-                            color: Colors.white70,
+                            color: AppColors.muted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -104,7 +104,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                 : Icons.favorite_border_rounded,
                             color: controller.isFavorite(track)
                                 ? AppColors.coral
-                                : Colors.white,
+                                : AppColors.muted,
                           ),
                         ),
                       ],
@@ -119,18 +119,12 @@ class AudioPlayerScreen extends StatelessWidget {
                             width: double.infinity,
                             height: 290,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(32),
-                              border: Border.all(color: Colors.white24),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: gradient.last.withValues(alpha: 0.24),
-                                  blurRadius: 42,
-                                  offset: const Offset(0, 18),
-                                ),
-                              ],
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(color: AppColors.line),
+                              boxShadow: AppShadows.lifted,
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(32),
+                              borderRadius: BorderRadius.circular(26),
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -145,7 +139,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                         end: Alignment.bottomCenter,
                                         colors: [
                                           Colors.transparent,
-                                          Color(0x66051020),
+                                          Color(0x38FFFDF9),
                                         ],
                                       ),
                                     ),
@@ -159,17 +153,19 @@ class AudioPlayerScreen extends StatelessWidget {
                                         vertical: 7,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.black26,
+                                        color: AppColors.surface.withValues(
+                                          alpha: 0.94,
+                                        ),
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
-                                          color: Colors.white24,
+                                          color: AppColors.line,
                                         ),
                                       ),
                                       child: Row(
                                         children: [
                                           Icon(
                                             categoryIcon(track.category),
-                                            color: AppColors.cyan,
+                                            color: AppColors.tealDark,
                                             size: 15,
                                           ),
                                           const SizedBox(width: 6),
@@ -179,7 +175,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                               bengali,
                                             ),
                                             style: const TextStyle(
-                                              color: Colors.white,
+                                              color: AppColors.ink,
                                               fontSize: 10.5,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -198,7 +194,7 @@ class AudioPlayerScreen extends StatelessWidget {
                             key: const Key('player-title'),
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(color: Colors.white, fontSize: 25),
+                                ?.copyWith(color: AppColors.ink, fontSize: 25),
                           ),
                           const SizedBox(height: 7),
                           Text(
@@ -210,7 +206,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                   ),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.cyan,
+                              color: AppColors.tealDark,
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.4,
@@ -229,10 +225,10 @@ class AudioPlayerScreen extends StatelessWidget {
                           const SizedBox(height: 18),
                           SliderTheme(
                             data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: AppColors.cyan,
+                              activeTrackColor: AppColors.teal,
                               inactiveTrackColor: AppColors.line,
-                              thumbColor: Colors.white,
-                              overlayColor: AppColors.cyan.withValues(
+                              thumbColor: AppColors.teal,
+                              overlayColor: AppColors.teal.withValues(
                                 alpha: 0.16,
                               ),
                               trackHeight: 4,
@@ -286,7 +282,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                       ),
                                 icon: const Icon(
                                   Icons.replay_10_rounded,
-                                  color: Colors.white,
+                                  color: AppColors.ink,
                                   size: 32,
                                 ),
                               ),
@@ -296,15 +292,15 @@ class AudioPlayerScreen extends StatelessWidget {
                                 shape: const CircleBorder(),
                                 clipBehavior: Clip.antiAlias,
                                 elevation: 12,
-                                shadowColor: AppColors.cyan.withValues(
+                                shadowColor: AppColors.teal.withValues(
                                   alpha: 0.28,
                                 ),
                                 child: Ink(
                                   decoration: const BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
-                                        AppColors.cyan,
-                                        AppColors.lavender,
+                                        AppColors.teal,
+                                        Color(0xFF4AA48D),
                                       ],
                                     ),
                                     shape: BoxShape.circle,
@@ -326,14 +322,14 @@ class AudioPlayerScreen extends StatelessWidget {
                                                 child:
                                                     CircularProgressIndicator(
                                                       strokeWidth: 3,
-                                                      color: AppColors.midnight,
+                                                      color: Colors.white,
                                                     ),
                                               )
                                             : Icon(
                                                 controller.isPlaying
                                                     ? Icons.pause_rounded
                                                     : Icons.play_arrow_rounded,
-                                                color: AppColors.midnight,
+                                                color: Colors.white,
                                                 size: 41,
                                               ),
                                       ),
@@ -354,7 +350,7 @@ class AudioPlayerScreen extends StatelessWidget {
                                       ),
                                 icon: const Icon(
                                   Icons.forward_10_rounded,
-                                  color: Colors.white,
+                                  color: AppColors.ink,
                                   size: 32,
                                 ),
                               ),
@@ -367,7 +363,7 @@ class AudioPlayerScreen extends StatelessWidget {
                               vertical: 11,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.card.withValues(alpha: 0.76),
+                              color: AppColors.surface,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: AppColors.line),
                             ),
@@ -376,7 +372,7 @@ class AudioPlayerScreen extends StatelessWidget {
                               children: [
                                 const Icon(
                                   Icons.science_outlined,
-                                  color: AppColors.muted,
+                                  color: AppColors.tealDark,
                                   size: 16,
                                 ),
                                 const SizedBox(width: 8),

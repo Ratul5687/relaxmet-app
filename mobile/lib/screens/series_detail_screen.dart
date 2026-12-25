@@ -153,9 +153,19 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, size: 18),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: Color(0xFF8A6420),
+                      ),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(_notice!)),
+                      Expanded(
+                        child: Text(
+                          _notice!,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.ink),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -232,7 +242,10 @@ class _SeriesHeader extends StatelessWidget {
                   children: [
                     Text(
                       bengali ? series.titleBn : series.titleEn,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -300,7 +313,7 @@ class _EpisodeTile extends StatelessWidget {
                   : Text(
                       episode.episodeNo.toString().padLeft(2, '0'),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: playing ? AppColors.cyan : AppColors.muted,
+                        color: playing ? AppColors.tealDark : AppColors.muted,
                       ),
                     ),
             ),
@@ -313,7 +326,10 @@ class _EpisodeTile extends StatelessWidget {
                     bengali ? episode.titleBn : episode.titleEn,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -337,7 +353,7 @@ class _EpisodeTile extends StatelessWidget {
                   : playing
                   ? Icons.graphic_eq_rounded
                   : Icons.play_circle_fill_rounded,
-              color: locked ? AppColors.lavender : AppColors.cyan,
+              color: locked ? AppColors.lavender : AppColors.teal,
             ),
           ],
         ),
@@ -360,13 +376,14 @@ class _AccessBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = free ? AppColors.cyan : AppColors.lavender;
+    final accent = free ? AppColors.tealDark : const Color(0xFF5A4A8E);
+    final fill = free ? AppColors.tealSoft : AppColors.lavenderSoft;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: fill,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: accent.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -374,7 +391,7 @@ class _AccessBadge extends StatelessWidget {
           Icon(
             free ? Icons.play_arrow_rounded : Icons.workspace_premium_rounded,
             size: 13,
-            color: color,
+            color: accent,
           ),
           const SizedBox(width: 4),
           Text(
@@ -383,8 +400,8 @@ class _AccessBadge extends StatelessWidget {
                 : context.tr('প্রিমিয়াম', 'Premium'),
             style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
+              fontWeight: FontWeight.w700,
+              color: accent,
             ),
           ),
         ],

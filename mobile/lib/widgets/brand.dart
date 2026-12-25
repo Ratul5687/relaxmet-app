@@ -16,18 +16,22 @@ class BrandMark extends StatelessWidget {
       padding: EdgeInsets.all(size * 0.06),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border.all(
-          color: Colors.white.withValues(alpha: onDark ? 0.55 : 0.25),
+          color: onDark
+              ? Colors.white.withValues(alpha: 0.55)
+              : AppColors.tealDark.withValues(alpha: 0.18),
           width: 1.4,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cyan.withValues(alpha: 0.24),
-            blurRadius: size * 0.42,
-            spreadRadius: size * 0.03,
-          ),
-        ],
+        boxShadow: onDark
+            ? [
+                BoxShadow(
+                  color: AppColors.teal.withValues(alpha: 0.4),
+                  blurRadius: size * 0.42,
+                  spreadRadius: size * 0.03,
+                ),
+              ]
+            : AppShadows.soft,
       ),
       child: Image.asset(
         'assets/brand/relaxmet-mark.png',

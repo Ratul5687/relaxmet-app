@@ -63,13 +63,14 @@ class SavedScreen extends StatelessWidget {
         children: [
           const RemoteContentStatus(),
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [AppColors.cardBright, AppColors.navySoft],
+                colors: [AppColors.surface, AppColors.surfaceAlt],
               ),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.line),
+              boxShadow: AppShadows.soft,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,7 +78,7 @@ class SavedScreen extends StatelessWidget {
                 const Icon(
                   Icons.bookmark_rounded,
                   size: 20,
-                  color: AppColors.pine,
+                  color: AppColors.teal,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -276,7 +277,7 @@ class _AudioTile extends StatelessWidget {
               const Icon(
                 Icons.play_circle_outline_rounded,
                 size: 24,
-                color: AppColors.pine,
+                color: AppColors.teal,
               ),
             ],
           ),
@@ -311,7 +312,7 @@ class _WellnessTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppColors.mint,
+                color: AppColors.mintSoft,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(
@@ -319,7 +320,7 @@ class _WellnessTile extends StatelessWidget {
                     ? Icons.air_rounded
                     : Icons.spa_rounded,
                 size: 20,
-                color: AppColors.pine,
+                color: AppColors.tealDark,
               ),
             ),
             const SizedBox(width: 12),
@@ -352,7 +353,7 @@ class _WellnessTile extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.pine,
+                color: AppColors.tealDark,
               ),
             ),
           ],

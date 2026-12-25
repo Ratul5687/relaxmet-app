@@ -14,14 +14,7 @@ class LanguageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF7F8FF), Color(0xFFE8F0FF), Color(0xFFE0F6F3)],
-          ),
-        ),
+      body: AppAmbientBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -38,7 +31,7 @@ class LanguageScreen extends StatelessWidget {
                       key: const Key('language-title'),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(color: AppColors.lightInk),
+                          ?.copyWith(color: AppColors.ink),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -48,7 +41,7 @@ class LanguageScreen extends StatelessWidget {
                       ),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Color(0xFF61718C),
+                        color: AppColors.muted,
                         fontSize: 14,
                         height: 1.5,
                       ),
@@ -90,7 +83,7 @@ class LanguageScreen extends StatelessWidget {
                         const Icon(
                           Icons.shield_outlined,
                           size: 16,
-                          color: Color(0xFF61718C),
+                          color: AppColors.muted,
                         ),
                         const SizedBox(width: 7),
                         Flexible(
@@ -100,7 +93,7 @@ class LanguageScreen extends StatelessWidget {
                               'Your core data stays on this device',
                             ),
                             style: const TextStyle(
-                              color: Color(0xFF61718C),
+                              color: AppColors.muted,
                               fontSize: 11.5,
                             ),
                           ),
@@ -136,11 +129,11 @@ class _LanguageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFE1FAF8) : const Color(0xCCFFFFFF),
+      color: selected ? AppColors.tealSoft : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
         side: BorderSide(
-          color: selected ? AppColors.cyanDark : const Color(0xFFDCE5F3),
+          color: selected ? AppColors.teal : AppColors.line,
           width: selected ? 1.8 : 1,
         ),
       ),
@@ -175,13 +168,13 @@ class _LanguageCard extends StatelessWidget {
                 Container(
                   width: 46,
                   height: 46,
-                  decoration: BoxDecoration(
-                    color: AppColors.lavender.withValues(alpha: 0.13),
+                  decoration: const BoxDecoration(
+                    color: AppColors.lavenderSoft,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.language_rounded,
-                    color: AppColors.lightInk,
+                    color: Color(0xFF5A4A8E),
                     size: 26,
                   ),
                 ),
@@ -193,13 +186,13 @@ class _LanguageCard extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: AppColors.lightInk, fontSize: 19),
+                          ?.copyWith(color: AppColors.ink, fontSize: 19),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        color: Color(0xFF61718C),
+                        color: AppColors.muted,
                         fontSize: 12,
                       ),
                     ),
@@ -208,7 +201,7 @@ class _LanguageCard extends StatelessWidget {
               ),
               Icon(
                 selected ? Icons.check_circle : Icons.circle_outlined,
-                color: selected ? AppColors.cyanDark : const Color(0xFFCBD5E5),
+                color: selected ? AppColors.teal : AppColors.faint,
               ),
             ],
           ),

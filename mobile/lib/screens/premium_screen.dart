@@ -60,16 +60,12 @@ class PremiumScreen extends StatelessWidget {
             children: [
               const RemoteContentStatus(),
               GlassPanel(
-                padding: const EdgeInsets.all(25),
-                radius: 29,
+                padding: const EdgeInsets.all(22),
+                radius: 26,
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF251D4D),
-                    Color(0xFF554384),
-                    Color(0xFF173B5C),
-                  ],
+                  colors: [AppColors.lavenderSoft, AppColors.peachSoft],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,30 +76,14 @@ class PremiumScreen extends StatelessWidget {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.2),
-                                Colors.white.withValues(alpha: 0.08),
-                              ],
-                            ),
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(17),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.18),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.lavender.withValues(
-                                  alpha: 0.2,
-                                ),
-                                blurRadius: 24,
-                              ),
-                            ],
+                            border: Border.all(color: AppColors.line),
+                            boxShadow: AppShadows.soft,
                           ),
                           child: const Icon(
                             Icons.workspace_premium_rounded,
-                            color: AppColors.amber,
+                            color: Color(0xFF8A6420),
                             size: 28,
                           ),
                         ),
@@ -128,8 +108,8 @@ class PremiumScreen extends StatelessWidget {
                       context.tr('প্রিমিয়াম সদস্যপদ', 'Premium membership'),
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
-                            color: Colors.white,
-                            fontSize: 26,
+                            color: AppColors.ink,
+                            fontSize: 25,
                             fontWeight: FontWeight.w800,
                           ),
                     ),
@@ -140,7 +120,7 @@ class PremiumScreen extends StatelessWidget {
                         'No subscription activates and nothing is charged until a payment provider is approved.',
                       ),
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.muted,
                         fontSize: 12.5,
                         height: 1.55,
                       ),
@@ -166,16 +146,13 @@ class PremiumScreen extends StatelessWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.cyan.withValues(alpha: 0.09),
+                            color: AppColors.mintSoft,
                             borderRadius: BorderRadius.circular(13),
-                            border: Border.all(
-                              color: AppColors.cyan.withValues(alpha: 0.14),
-                            ),
                           ),
                           child: const Icon(
                             Icons.check_rounded,
                             size: 20,
-                            color: AppColors.cyan,
+                            color: Color(0xFF2C6B57),
                           ),
                         ),
                         const SizedBox(width: 13),
@@ -320,9 +297,9 @@ class _RemotePlanCard extends StatelessWidget {
       key: Key('premium-plan-${plan.id}'),
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: AppColors.navySoft,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.lavender.withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,7 +319,7 @@ class _RemotePlanCard extends StatelessWidget {
           Text(
             formatMinorUnits(plan.priceCents, plan.currency),
             style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(color: AppColors.cyan, fontSize: 23),
+                ?.copyWith(color: AppColors.tealDark, fontSize: 23),
           ),
           if (plan.description(bengali).isNotEmpty) ...[
             const SizedBox(height: 7),
@@ -360,7 +337,7 @@ class _RemotePlanCard extends StatelessWidget {
                   const Icon(
                     Icons.check_circle_outline_rounded,
                     size: 16,
-                    color: AppColors.cyan,
+                    color: AppColors.teal,
                   ),
                   const SizedBox(width: 7),
                   Expanded(
@@ -395,20 +372,10 @@ class _PlanCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.lightCard, Colors.white],
-        ),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.lavender.withValues(alpha: 0.38)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.lavender.withValues(alpha: 0.1),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,10 +384,10 @@ class _PlanCard extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AppColors.lavender.withValues(alpha: 0.16),
+              color: AppColors.lavenderSoft,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, size: 19, color: AppColors.lightInk),
+            child: Icon(icon, size: 19, color: const Color(0xFF5A4A8E)),
           ),
           const SizedBox(height: 15),
           Text(
@@ -428,17 +395,17 @@ class _PlanCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: AppColors.lightInk,
+              color: AppColors.ink,
             ),
           ),
           const SizedBox(height: 5),
           Text(
             note,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 10.5,
               height: 1.4,
               fontWeight: FontWeight.w600,
-              color: AppColors.lightInk.withValues(alpha: 0.66),
+              color: AppColors.muted,
             ),
           ),
         ],

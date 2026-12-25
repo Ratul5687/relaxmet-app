@@ -82,15 +82,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.cyan,
+                          color: AppColors.teal,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppColors.midnight,
+                            color: AppColors.surface,
                             width: 3,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.cyan.withValues(alpha: 0.18),
+                              color: AppColors.teal.withValues(alpha: 0.26),
                               blurRadius: 16,
                             ),
                           ],
@@ -98,7 +98,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         child: const Icon(
                           Icons.edit_rounded,
                           size: 15,
-                          color: AppColors.midnight,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -137,7 +137,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 18),
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.navySoft.withValues(alpha: 0.72),
+                        color: AppColors.surfaceAlt,
                         borderRadius: BorderRadius.circular(17),
                         border: Border.all(color: AppColors.line),
                       ),
@@ -150,7 +150,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.lavender.withValues(alpha: 0.1),
+                            color: AppColors.lavenderSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -188,21 +188,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 GlassPanel(
                   padding: const EdgeInsets.all(14),
                   radius: 17,
-                  color: AppColors.coral.withValues(alpha: 0.06),
+                  color: AppColors.roseSoft,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(
                         Icons.error_outline_rounded,
                         size: 19,
-                        color: AppColors.coral,
+                        color: Color(0xFF8C3F49),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _error!,
                           style: const TextStyle(
-                            color: AppColors.coral,
+                            color: Color(0xFF8C3F49),
                             height: 1.45,
                           ),
                         ),

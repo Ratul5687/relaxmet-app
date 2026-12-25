@@ -65,11 +65,9 @@ class MoodWeekChart extends StatelessWidget {
                     height: 104,
                     alignment: Alignment.bottomCenter,
                     decoration: BoxDecoration(
-                      color: AppColors.midnight.withValues(alpha: 0.42),
+                      color: AppColors.softFill,
                       borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: AppColors.line.withValues(alpha: 0.7),
-                      ),
+                      border: Border.all(color: AppColors.line),
                     ),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 320),
@@ -84,9 +82,9 @@ class MoodWeekChart extends StatelessWidget {
                                 begin: Alignment.bottomCenter,
                                 end: Alignment.topCenter,
                                 colors: [
-                                  AppColors.cyanDark,
-                                  AppColors.cyan,
-                                  AppColors.lavender,
+                                  AppColors.tealDark,
+                                  AppColors.teal,
+                                  AppColors.jade,
                                 ],
                               ),
                         borderRadius: BorderRadius.circular(11),
@@ -94,7 +92,7 @@ class MoodWeekChart extends StatelessWidget {
                             ? null
                             : [
                                 BoxShadow(
-                                  color: AppColors.cyan.withValues(alpha: 0.28),
+                                  color: AppColors.teal.withValues(alpha: 0.22),
                                   blurRadius: 13,
                                   offset: const Offset(0, 3),
                                 ),
@@ -108,7 +106,7 @@ class MoodWeekChart extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                      color: isToday ? AppColors.cyan : AppColors.muted,
+                      color: isToday ? AppColors.teal : AppColors.muted,
                     ),
                   ),
                 ],
@@ -164,11 +162,9 @@ class MoodDistribution extends StatelessWidget {
                       return Container(
                         height: 10,
                         decoration: BoxDecoration(
-                          color: AppColors.midnight.withValues(alpha: 0.48),
+                          color: AppColors.softFill,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: AppColors.line.withValues(alpha: 0.55),
-                          ),
+                          border: Border.all(color: AppColors.line),
                         ),
                         child: Align(
                           alignment: Alignment.centerLeft,
@@ -178,15 +174,15 @@ class MoodDistribution extends StatelessWidget {
                             width: constraints.maxWidth * fraction,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [AppColors.cyan, AppColors.lavender],
+                                colors: [AppColors.teal, AppColors.jade],
                               ),
                               borderRadius: BorderRadius.circular(7),
                               boxShadow: fraction == 0
                                   ? null
                                   : [
                                       BoxShadow(
-                                        color: AppColors.cyan.withValues(
-                                          alpha: 0.24,
+                                        color: AppColors.teal.withValues(
+                                          alpha: 0.2,
                                         ),
                                         blurRadius: 10,
                                       ),

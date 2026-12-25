@@ -74,11 +74,10 @@ class HomeScreen extends StatelessWidget {
     final state = context.watch<AppState>();
     final audio = context.watch<AudioController>();
     final remote = remoteContentOrNull(context);
-    final compact = MediaQuery.sizeOf(context).width < 360;
+    final bengali = state.language == 'bn';
     final featured = audio.featuredTrack(
       remote?.content.settings.featuredAudioId,
     );
-    final bengali = state.language == 'bn';
 
     return Scaffold(
       body: SafeArea(
@@ -87,22 +86,34 @@ class HomeScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(
               key: const Key('home-scroll-view'),
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 128),
               children: [
                 const RemoteContentStatus(),
                 if (remote != null)
                   for (final banner in remote.content.banners)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.only(bottom: 12),
                       child: _HomeBanner(
                         banner: banner,
-                        bengali: state.language == 'bn',
+                        bengali: bengali,
                         onTap: () =>
                             _openBannerRoute(context, banner.actionRoute),
                       ),
                     ),
+                Center(
+                  child: Text(
+                    'Relaxmet',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.4,
+                      color: AppColors.faint,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
@@ -112,28 +123,37 @@ class HomeScreen extends StatelessWidget {
                             context.tr('শুভ সকাল, ', 'Good morning, ') +
                                 state.displayName,
                             key: const Key('home-greeting'),
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontSize: 24),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(
+                                  fontSize: 26,
+                                  letterSpacing: -0.6,
+                                  height: 1.26,
+                                ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 3),
                           Text(
                             context.tr(
-                              'আজ মন কেমন? নিজের জন্য একটু সময় নিন।',
-                              'How do you feel? Make a little time for yourself.',
+                              'আজকে নিজের জন্য একটু সময় নিন।',
+                              'Make a little time for yourself today.',
                             ),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.45,
+                              color: AppColors.muted,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: context.tr('ভাষা বদলান', 'Change language'),
-                      onPressed: () => state.setLanguage(
-                        state.language == 'bn' ? 'en' : 'bn',
-                      ),
-                      icon: const Icon(Icons.translate_rounded, size: 20),
+                    const SizedBox(width: 10),
+                    _StreakChip(
+                      label: context.tr('০ দিন', '0 days'),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     SizedBox(
                       width: 48,
                       height: 48,
@@ -155,311 +175,276 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
+                Text(
+                  context.tr('আজ কেমন আছেন?', 'How do you feel today?'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MoodPill(
+                        emoji: '😊',
+                        label: context.tr('ভালো', 'Good'),
+                        background: AppColors.amberSoft,
+                        foreground: const Color(0xFF8A6420),
+                        onTap: () => _openMood(context),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _MoodPill(
+                        emoji: '😌',
+                        label: context.tr('শান্ত', 'Calm'),
+                        background: AppColors.mintSoft,
+                        foreground: const Color(0xFF2C6B57),
+                        onTap: () => _openMood(context),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _MoodPill(
+                        emoji: '😔',
+                        label: context.tr('ক্লান্ত', 'Tired'),
+                        background: AppColors.lavenderSoft,
+                        foreground: const Color(0xFF5A4A8E),
+                        onTap: () => _openMood(context),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _MoodPill(
+                        emoji: '😟',
+                        label: context.tr('উদ্বিগ্ন', 'Anxious'),
+                        background: AppColors.peachSoft,
+                        foreground: const Color(0xFF8A5628),
+                        onTap: () => _openMood(context),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _MoodPill(
+                        emoji: '😣',
+                        label: context.tr('খারাপ', 'Rough'),
+                        background: AppColors.roseSoft,
+                        foreground: const Color(0xFF8C3F49),
+                        onTap: () => _openMood(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (featured != null)
+                  _FeaturedAudioCard(
+                    title: featured.title(bengali),
+                    subtitle: featured.description(bengali),
+                    minutes: featured.duration.inMinutes,
+                    demo: featured.demo,
+                    onOpen: () => _openAudio(context),
+                    onPlay: () => audio.select(featured),
+                  ),
+                const SizedBox(height: 14),
                 GlassPanel(
                   key: const Key('home-companion-card'),
-                  padding: EdgeInsets.zero,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF293BA5), Color(0xFF7150C7)],
-                  ),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const CompanionScreen(),
                     ),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: SizedBox(
-                      height: 190,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                compact ? 16 : 20,
-                                compact ? 12 : 18,
-                                4,
-                                compact ? 12 : 18,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    context.tr(
-                                      'মনের কথা\nবলতে চান?',
-                                      'Want to talk\nit out?',
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontSize: compact ? 18 : 22,
-                                        ),
-                                  ),
-                                  SizedBox(height: compact ? 5 : 8),
-                                  Text(
-                                    context.tr(
-                                      'অফলাইন সহায়ক · ব্যক্তিগত চ্যাট',
-                                      'Offline guide · private chat',
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 10.5,
-                                    ),
-                                  ),
-                                  SizedBox(height: compact ? 7 : 13),
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: compact ? 8 : 13,
-                                      vertical: compact ? 7 : 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.16,
-                                      ),
-                                      borderRadius: BorderRadius.circular(30),
-                                      border: Border.all(color: Colors.white24),
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            context.tr(
-                                              'চ্যাট করুন',
-                                              'Chat now',
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: compact ? 10.5 : 11.5,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Icon(
-                                            Icons.arrow_forward_rounded,
-                                            color: Colors.white,
-                                            size: compact ? 13 : 15,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 4,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: Image.asset(
-                                'assets/images/companion_robot.jpg',
-                                height: 176,
-                                cacheWidth: 512,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SectionHeading(title: context.tr('আজকের মুড', 'Today’s mood')),
-                const SizedBox(height: 8),
-                GlassPanel(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 14,
-                  ),
                   child: Row(
                     children: [
-                      _MoodShortcut(
-                        emoji: '😊',
-                        label: context.tr('ভালো', 'Good'),
-                        onTap: () => _openMood(context),
+                      const SoftIconBadge(
+                        icon: Icons.auto_awesome_rounded,
+                        color: AppColors.lavender,
+                        background: AppColors.lavenderSoft,
+                        size: 40,
                       ),
-                      _MoodShortcut(
-                        emoji: '😌',
-                        label: context.tr('শান্ত', 'Calm'),
-                        onTap: () => _openMood(context),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              context.tr(
+                                'মনের কথা বলতে চান?',
+                                'Want to talk it out?',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                height: 1.35,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              context.tr(
+                                'AI সঙ্গী · ব্যক্তিগত চ্যাট',
+                                'AI companion · private chat',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                height: 1.4,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      _MoodShortcut(
-                        emoji: '😔',
-                        label: context.tr('ক্লান্ত', 'Low'),
-                        onTap: () => _openMood(context),
-                      ),
-                      _MoodShortcut(
-                        emoji: '😟',
-                        label: context.tr('উদ্বিগ্ন', 'Anxious'),
-                        onTap: () => _openMood(context),
-                      ),
-                      _MoodShortcut(
-                        emoji: '😣',
-                        label: context.tr('খারাপ', 'Rough'),
-                        onTap: () => _openMood(context),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: AppColors.tealSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 16,
+                          color: AppColors.tealDark,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
                 SectionHeading(
-                  title: context.tr('আপনার জন্য', 'For you'),
-                  actionLabel: context.tr('সব দেখুন', 'See all'),
-                  onAction: () => _openAudio(context),
+                  title: context.tr('আজকের পদক্ষেপ', 'Today’s small steps'),
                 ),
-                const SizedBox(height: 8),
-                if (featured != null)
-                  GlassPanel(
-                    padding: const EdgeInsets.all(12),
-                    onTap: () => _openAudio(context),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(17),
-                          child: Image.asset(
-                            'assets/images/night_lake.jpg',
-                            width: 70,
-                            height: 70,
-                            cacheWidth: 256,
-                            fit: BoxFit.cover,
-                          ),
+                const SizedBox(height: 10),
+                Stack(
+                  children: [
+                    Positioned(
+                      left: 5,
+                      top: 12,
+                      bottom: 12,
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          size: const Size(6, 1),
+                          painter: _DottedLinePainter(),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 20),
+                      child: Column(
+                        children: [
+                          Row(
                             children: [
-                              Text(
-                                featured.title(bengali),
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Expanded(
+                                child: _ActivityCard(
+                                  key: const Key('home-wellness-card'),
+                                  icon: Icons.air_rounded,
+                                  title: context.tr('শ্বাস', 'Breathing'),
+                                  subtitle: context.tr(
+                                    '২ মিনিটের অনুশীলন',
+                                    '2-minute practice',
+                                  ),
+                                  background: AppColors.mintSoft,
+                                  accent: const Color(0xFF2C6B57),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const WellnessScreen(),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                featured.description(bengali) +
-                                    (featured.demo
-                                        ? context.tr(' · ডেমো', ' · demo')
-                                        : ''),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _ActivityCard(
+                                  key: const Key('home-doctors-tile'),
+                                  icon: Icons.medical_services_rounded,
+                                  title: context.tr('চিকিৎসক', 'Doctors'),
+                                  subtitle: context.tr(
+                                    'শুধু যাচাইকৃত',
+                                    'Verified only',
+                                  ),
+                                  background: AppColors.lavenderSoft,
+                                  accent: const Color(0xFF5A4A8E),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const DoctorsScreen(),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                        IconButton(
-                          key: const Key('home-featured-play'),
-                          tooltip: context.tr('অডিও চালান', 'Play audio'),
-                          onPressed: () => audio.select(featured),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.cyan,
-                            foregroundColor: AppColors.midnight,
-                            minimumSize: const Size(46, 46),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ActivityCard(
+                                  key: const Key('home-pharmacy-tile'),
+                                  icon: Icons.medication_rounded,
+                                  title: context.tr('ফার্মেসি', 'Pharmacy'),
+                                  subtitle: context.tr(
+                                    'ডেমো কার্ট ও অর্ডার',
+                                    'Demo cart & orders',
+                                  ),
+                                  background: AppColors.peachSoft,
+                                  accent: const Color(0xFF8A5628),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const PharmacyScreen(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _ActivityCard(
+                                  icon: Icons.headphones_rounded,
+                                  title: context.tr('অডিও', 'Audio'),
+                                  subtitle: context.tr(
+                                    'শান্ত ও মনোযোগ',
+                                    'Calm & focus',
+                                  ),
+                                  background: AppColors.amberSoft,
+                                  accent: const Color(0xFF8A6420),
+                                  onTap: () => _openAudio(context),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 24),
-                SectionHeading(
-                  title: context.tr(
-                    'আজকের ছোট পদক্ষেপ',
-                    'Your next small step',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: compact ? 1.2 : 1.45,
-                  children: [
-                    _ServiceCard(
-                      key: const Key('home-wellness-card'),
-                      icon: Icons.air_rounded,
-                      color: AppColors.cyan,
-                      title: context.tr('শ্বাস ও শিথিলতা', 'Breathing & calm'),
-                      subtitle: context.tr(
-                        '২ মিনিটের অনুশীলন',
-                        '2-minute practice',
+                        ],
                       ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const WellnessScreen(),
-                        ),
-                      ),
-                    ),
-                    _ServiceCard(
-                      key: const Key('home-doctors-tile'),
-                      icon: Icons.medical_services_outlined,
-                      color: AppColors.lavender,
-                      title: context.tr('চিকিৎসক', 'Doctors'),
-                      subtitle: context.tr('শুধু যাচাইকৃত', 'Verified only'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const DoctorsScreen(),
-                        ),
-                      ),
-                    ),
-                    _ServiceCard(
-                      key: const Key('home-pharmacy-tile'),
-                      icon: Icons.local_pharmacy_outlined,
-                      color: const Color(0xFF8AF0D0),
-                      title: context.tr('ফার্মেসি', 'Pharmacy'),
-                      subtitle: context.tr(
-                        'ডেমো কার্ট ও অর্ডার',
-                        'Demo cart & orders',
-                      ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PharmacyScreen(),
-                        ),
-                      ),
-                    ),
-                    _ServiceCard(
-                      icon: Icons.headphones_rounded,
-                      color: AppColors.amber,
-                      title: context.tr('অডিও লাইব্রেরি', 'Audio library'),
-                      subtitle: context.tr('শান্ত ও মনোযোগ', 'Calm & focus'),
-                      onTap: () => _openAudio(context),
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
                 GlassPanel(
+                  padding: const EdgeInsets.all(16),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(11),
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppColors.cyan.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(15),
+                          color: AppColors.softFill,
+                          borderRadius: BorderRadius.circular(13),
                         ),
                         child: const Icon(
                           Icons.verified_user_outlined,
-                          color: AppColors.cyan,
-                          size: 22,
+                          color: AppColors.muted,
+                          size: 20,
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 13),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,9 +455,10 @@ class HomeScreen extends StatelessWidget {
                                 'Local workspace active',
                               ),
                               key: const Key('home-session-status'),
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontSize: 14),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Text(
                               state.isGuest
                                   ? context.tr(
@@ -486,12 +472,13 @@ class HomeScreen extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             if (state.email != null) ...[
-                              const SizedBox(height: 7),
+                              const SizedBox(height: 6),
                               Text(
                                 state.email!,
                                 style: const TextStyle(
-                                  color: AppColors.cyan,
+                                  color: AppColors.tealDark,
                                   fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -510,6 +497,342 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _StreakChip extends StatelessWidget {
+  const _StreakChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.local_fire_department_rounded,
+            size: 14,
+            color: Color(0xFFE08A3C),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+              height: 1.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoodPill extends StatelessWidget {
+  const _MoodPill({
+    required this.emoji,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        height: 38,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(19),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(emoji, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: foreground,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturedAudioCard extends StatelessWidget {
+  const _FeaturedAudioCard({
+    required this.title,
+    required this.subtitle,
+    required this.minutes,
+    required this.demo,
+    required this.onOpen,
+    required this.onPlay,
+  });
+
+  final String title;
+  final String subtitle;
+  final int minutes;
+  final bool demo;
+  final VoidCallback onOpen;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final minuteUnit = context.tr('মি', 'min');
+    final displayTitle = minutes > 0 ? '$title · $minutes $minuteUnit' : title;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          height: 144,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDF3E3), Color(0xFFEFF2EA)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: InkWell(
+            onTap: onOpen,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ShaderMask(
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [Colors.transparent, Colors.white],
+                      stops: [0.32, 0.72],
+                    ).createShader(rect),
+                    blendMode: BlendMode.dstIn,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Image.asset(
+                        'assets/images/night_lake.jpg',
+                        height: 144,
+                        width: 260,
+                        cacheWidth: 620,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 34,
+                  top: 20,
+                  child: Icon(
+                    Icons.nightlight_round,
+                    size: 20,
+                    color: Colors.white.withValues(alpha: 0.92),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 96, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          height: 1.35,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Expanded(
+                        child: Text(
+                          subtitle + (demo ? context.tr(' · ডেমো', ' · demo') : ''),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            height: 1.5,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        context.tr('শান্ত ও বিশ্রাম', 'Calm & rest'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          height: 1.3,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  right: 14,
+                  bottom: 14,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.teal,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x332F8B7A),
+                          blurRadius: 14,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      key: const Key('home-featured-play'),
+                      tooltip: context.tr('অডিও চালান', 'Play audio'),
+                      onPressed: onPlay,
+                      icon: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.background,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color background;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Material(
+        color: background,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 92,
+            padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SoftIconBadge(
+                  icon: icon,
+                  color: accent,
+                  background: Colors.white.withValues(alpha: 0.8),
+                  size: 32,
+                  iconSize: 17,
+                ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.35,
+                    color: accent.withValues(alpha: 0.95),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DottedLinePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFFE0D3BE);
+    const gap = 10.0;
+    const radius = 1.8;
+    var y = 4.0;
+    while (y < size.height) {
+      canvas.drawCircle(Offset(size.width / 2, y), radius, paint);
+      y += gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _HomeBanner extends StatelessWidget {
   const _HomeBanner({
     required this.banner,
@@ -526,10 +849,7 @@ class _HomeBanner extends StatelessWidget {
     final imageUrl = banner.imageUrl;
     return GlassPanel(
       key: Key('home-banner-${banner.id}'),
-      padding: const EdgeInsets.all(16),
-      gradient: const LinearGradient(
-        colors: [AppColors.navySoft, AppColors.cardBright],
-      ),
+      padding: const EdgeInsets.all(14),
       onTap: banner.actionRoute == null ? null : onTap,
       child: Row(
         children: [
@@ -538,24 +858,28 @@ class _HomeBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: Image.network(
                 imageUrl,
-                width: 66,
-                height: 66,
+                width: 60,
+                height: 60,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox(
-                  width: 66,
-                  height: 66,
-                  child: Icon(Icons.campaign_outlined, color: AppColors.cyan),
+                  width: 60,
+                  height: 60,
+                  child: Icon(
+                    Icons.campaign_outlined,
+                    color: AppColors.teal,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 12),
           ] else ...[
-            const Icon(
-              Icons.campaign_outlined,
-              color: AppColors.cyan,
-              size: 28,
+            const SoftIconBadge(
+              icon: Icons.campaign_outlined,
+              color: AppColors.tealDark,
+              background: AppColors.tealSoft,
+              size: 40,
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 12),
           ],
           Expanded(
             child: Column(
@@ -566,7 +890,7 @@ class _HomeBanner extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 if (banner.body(bengali).isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     banner.body(bengali),
                     maxLines: 3,
@@ -581,140 +905,8 @@ class _HomeBanner extends StatelessWidget {
             const Icon(
               Icons.arrow_forward_rounded,
               size: 18,
-              color: AppColors.cyan,
+              color: AppColors.tealDark,
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MoodShortcut extends StatelessWidget {
-  const _MoodShortcut({
-    required this.emoji,
-    required this.label,
-    required this.onTap,
-  });
-
-  final String emoji;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.045),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                ),
-                child: Text(emoji, style: const TextStyle(fontSize: 25)),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.muted, fontSize: 9.5),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({
-    super.key,
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassPanel(
-      padding: const EdgeInsets.all(14),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          color.withValues(alpha: 0.1),
-          AppColors.card.withValues(alpha: 0.92),
-        ],
-      ),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      color.withValues(alpha: 0.24),
-                      color.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: color.withValues(alpha: 0.18)),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const Spacer(),
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: AppColors.muted,
-                size: 12,
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.ink,
-              fontWeight: FontWeight.w700,
-              fontSize: 12.5,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.muted, fontSize: 9.5),
-          ),
         ],
       ),
     );

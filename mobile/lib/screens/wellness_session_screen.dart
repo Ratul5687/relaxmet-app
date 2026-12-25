@@ -175,11 +175,9 @@ class _WellnessSessionScreenState extends State<WellnessSessionScreen>
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: AppColors.card.withValues(alpha: 0.7),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: AppColors.line.withValues(alpha: 0.75),
-                ),
+                border: Border.all(color: AppColors.line),
               ),
               child: Text(
                 hint,
@@ -199,8 +197,8 @@ class _WellnessSessionScreenState extends State<WellnessSessionScreen>
             child: LinearProgressIndicator(
               value: _session.overallProgress,
               minHeight: 7,
-              backgroundColor: AppColors.line.withValues(alpha: 0.7),
-              color: AppColors.cyan,
+              backgroundColor: AppColors.line,
+              color: AppColors.teal,
             ),
           ),
           const SizedBox(height: 8),
@@ -231,8 +229,8 @@ class _WellnessSessionScreenState extends State<WellnessSessionScreen>
                   key: const Key('wellness-restart'),
                   onPressed: _restart,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.ink,
-                    backgroundColor: AppColors.card.withValues(alpha: 0.5),
+                    foregroundColor: AppColors.tealDark,
+                    backgroundColor: AppColors.surface,
                   ),
                   icon: const Icon(Icons.replay_rounded, size: 18),
                   label: Text(context.tr('আবার শুরু', 'Restart')),
@@ -295,31 +293,21 @@ class _PhasePill extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: active ? null : AppColors.card.withValues(alpha: 0.78),
-        gradient: active
-            ? const LinearGradient(colors: [AppColors.cyan, AppColors.lavender])
-            : null,
+        color: active ? AppColors.tealSoft : AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: active
-              ? Colors.transparent
-              : AppColors.line.withValues(alpha: 0.75),
+              ? AppColors.teal.withValues(alpha: 0.28)
+              : AppColors.line,
         ),
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: AppColors.cyan.withValues(alpha: 0.16),
-                  blurRadius: 14,
-                ),
-              ]
-            : null,
+        boxShadow: active ? AppShadows.soft : null,
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-          color: active ? AppColors.midnight : AppColors.muted,
+          color: active ? AppColors.tealDark : AppColors.muted,
         ),
       ),
     );
@@ -356,7 +344,7 @@ class _BreathCircle extends StatelessWidget {
             height: 250,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.mint.withValues(alpha: 0.7),
+              color: AppColors.mintSoft,
               border: Border.all(color: AppColors.line),
             ),
           ),
@@ -454,13 +442,14 @@ class _CompletionPanel extends StatelessWidget {
                 height: 96,
                 key: const Key('wellness-complete'),
                 decoration: BoxDecoration(
-                  color: AppColors.mint,
+                  color: AppColors.mintSoft,
                   borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: AppColors.line),
                 ),
                 child: const Icon(
                   Icons.check_rounded,
                   size: 46,
-                  color: AppColors.pine,
+                  color: Color(0xFF2C6B57),
                 ),
               ),
               const SizedBox(height: 22),

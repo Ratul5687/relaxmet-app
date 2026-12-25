@@ -163,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
               GlassPanel(
                 padding: const EdgeInsets.all(16),
                 radius: 18,
-                color: AppColors.amber.withValues(alpha: 0.045),
+                color: AppColors.amberSoft,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -171,13 +171,13 @@ class SettingsScreen extends StatelessWidget {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: AppColors.amber.withValues(alpha: 0.1),
+                        color: Colors.white.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.notifications_off_outlined,
                         size: 20,
-                        color: AppColors.amber,
+                        color: Color(0xFF8A6420),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -206,12 +206,12 @@ class SettingsScreen extends StatelessWidget {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: AppColors.cyan.withValues(alpha: 0.1),
+                            color: AppColors.tealSoft,
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: const Icon(
                             Icons.shield_outlined,
-                            color: AppColors.cyan,
+                            color: AppColors.tealDark,
                             size: 22,
                           ),
                         ),
@@ -281,28 +281,28 @@ class _LanguageTile extends StatelessWidget {
       key: Key(tileKey),
       onTap: onTap,
       selected: selected,
-      selectedTileColor: AppColors.cyan.withValues(alpha: 0.045),
+      selectedTileColor: AppColors.tealSoft,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       leading: Container(
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: (selected ? AppColors.cyan : AppColors.lavender).withValues(
-            alpha: 0.1,
-          ),
+          color: selected
+              ? Colors.white.withValues(alpha: 0.75)
+              : AppColors.lavenderSoft,
           borderRadius: BorderRadius.circular(13),
         ),
         child: Icon(
           Icons.translate_rounded,
           size: 21,
-          color: selected ? AppColors.cyan : AppColors.lavender,
+          color: selected ? AppColors.tealDark : AppColors.lavender,
         ),
       ),
       title: Text(title, style: Theme.of(context).textTheme.titleMedium),
       subtitle: Text(subtitle),
       trailing: Icon(
         selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-        color: selected ? AppColors.cyan : AppColors.line,
+        color: selected ? AppColors.tealDark : AppColors.line,
       ),
     );
   }
@@ -331,17 +331,17 @@ class _NotificationSwitch extends StatelessWidget {
       key: Key('notif-$settingKey'),
       value: enabled,
       onChanged: onChanged,
-      activeThumbColor: AppColors.cyan,
-      activeTrackColor: AppColors.cyan.withValues(alpha: 0.24),
+      activeThumbColor: Colors.white,
+      activeTrackColor: AppColors.teal,
       inactiveThumbColor: AppColors.muted,
-      inactiveTrackColor: AppColors.navySoft,
+      inactiveTrackColor: AppColors.line,
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       secondary: Container(
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: AppColors.lavender.withValues(alpha: 0.09),
+          color: AppColors.lavenderSoft,
           borderRadius: BorderRadius.circular(13),
         ),
         child: Icon(icon, color: AppColors.lavender, size: 21),

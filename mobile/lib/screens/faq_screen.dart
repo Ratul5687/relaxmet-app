@@ -31,10 +31,19 @@ class FaqScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     children: [
-                      const Icon(
-                        Icons.help_outline_rounded,
-                        size: 38,
-                        color: AppColors.cyan,
+                      Container(
+                        width: 62,
+                        height: 62,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.tealSoft,
+                          borderRadius: BorderRadius.circular(21),
+                        ),
+                        child: const Icon(
+                          Icons.help_outline_rounded,
+                          size: 32,
+                          color: AppColors.tealDark,
+                        ),
                       ),
                       const SizedBox(height: 13),
                       Text(
@@ -76,8 +85,8 @@ class FaqScreen extends StatelessWidget {
                           17,
                           17,
                         ),
-                        iconColor: AppColors.cyan,
-                        collapsedIconColor: AppColors.cyan,
+                        iconColor: AppColors.tealDark,
+                        collapsedIconColor: AppColors.tealDark,
                         title: Text(
                           faq.question(bengali),
                           style: Theme.of(context).textTheme.titleMedium

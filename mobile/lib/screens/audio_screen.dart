@@ -157,7 +157,7 @@ class _AudioScreenState extends State<AudioScreen> {
                     _CategoryTile(
                       label: context.tr('সব', 'All'),
                       icon: Icons.apps_rounded,
-                      color: AppColors.cyan,
+                      color: AppColors.teal,
                       selected: _category == null,
                       onTap: () => setState(() => _category = null),
                     ),
@@ -329,18 +329,16 @@ class _CategoryTile extends StatelessWidget {
                     ],
                   )
                 : null,
-            color: selected ? null : AppColors.card.withValues(alpha: 0.82),
+            color: selected ? null : AppColors.surface,
             borderRadius: BorderRadius.circular(19),
             border: Border.all(
-              color: selected
-                  ? color.withValues(alpha: 0.85)
-                  : AppColors.line.withValues(alpha: 0.75),
+              color: selected ? color.withValues(alpha: 0.85) : AppColors.line,
               width: selected ? 1.3 : 1,
             ),
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.14),
+                      color: color.withValues(alpha: 0.16),
                       blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),
@@ -405,14 +403,8 @@ class _FeaturedCard extends StatelessWidget {
               image: AssetImage('assets/images/night_lake.jpg'),
               fit: BoxFit.cover,
             ),
-            border: Border.all(color: Colors.white24),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.lavender.withValues(alpha: 0.16),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
-              ),
-            ],
+            border: Border.all(color: AppColors.line),
+            boxShadow: AppShadows.soft,
           ),
           child: Container(
             padding: const EdgeInsets.all(20),
@@ -421,7 +413,12 @@ class _FeaturedCard extends StatelessWidget {
               gradient: const LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [Color(0xE60A1933), Color(0x550A1933)],
+                stops: [0, 0.72, 1],
+                colors: [
+                  Color(0xFFFDF8EF),
+                  Color(0xF7FBF4E9),
+                  Color(0x5CFAF5EC),
+                ],
               ),
             ),
             child: Row(
@@ -436,7 +433,7 @@ class _FeaturedCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(color: Colors.white, fontSize: 21),
+                            ?.copyWith(color: AppColors.ink, fontSize: 21),
                       ),
                       const SizedBox(height: 7),
                       Text(
@@ -444,7 +441,7 @@ class _FeaturedCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Colors.white70,
+                          color: AppColors.muted,
                           fontSize: 11,
                           height: 1.45,
                         ),
@@ -453,7 +450,7 @@ class _FeaturedCard extends StatelessWidget {
                       Text(
                         '${categoryLabel(track.category, bengali)} · ${durationLabel(track.duration)}',
                         style: const TextStyle(
-                          color: AppColors.cyan,
+                          color: Color(0xFF2C6B57),
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -466,15 +463,11 @@ class _FeaturedCard extends StatelessWidget {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF8AF0F4), AppColors.cyan],
-                    ),
+                    color: AppColors.teal,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.cyan.withValues(alpha: 0.3),
+                        color: AppColors.teal.withValues(alpha: 0.3),
                         blurRadius: 18,
                         offset: const Offset(0, 7),
                       ),
@@ -482,7 +475,7 @@ class _FeaturedCard extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,
-                    color: AppColors.midnight,
+                    color: Colors.white,
                     size: 30,
                   ),
                 ),
@@ -515,15 +508,13 @@ class _TrackTile extends StatelessWidget {
     final isCurrent = controller.current?.id == track.id;
     final isPlaying = isCurrent && controller.isPlaying;
     return Material(
-      color: isCurrent
-          ? AppColors.cyan.withValues(alpha: 0.1)
-          : AppColors.card.withValues(alpha: 0.9),
+      color: isCurrent ? AppColors.tealSoft : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(21),
         side: BorderSide(
           color: isCurrent
-              ? AppColors.cyan.withValues(alpha: 0.42)
-              : AppColors.line.withValues(alpha: 0.72),
+              ? AppColors.teal.withValues(alpha: 0.5)
+              : AppColors.line,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -551,12 +542,12 @@ class _TrackTile extends StatelessWidget {
                     margin: const EdgeInsets.all(4),
                     padding: const EdgeInsets.all(3),
                     decoration: const BoxDecoration(
-                      color: AppColors.midnight,
+                      color: AppColors.surface,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       categoryIcon(track.category),
-                      color: AppColors.cyan,
+                      color: AppColors.tealDark,
                       size: 11,
                     ),
                   ),
@@ -622,14 +613,10 @@ class _TrackTile extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF8AF0F4), AppColors.cyan],
-                    ),
+                    color: AppColors.teal,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.cyan.withValues(alpha: 0.2),
+                        color: AppColors.teal.withValues(alpha: 0.24),
                         blurRadius: 12,
                         offset: const Offset(0, 5),
                       ),
@@ -641,14 +628,14 @@ class _TrackTile extends StatelessWidget {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.midnight,
+                            color: Colors.white,
                           ),
                         )
                       : Icon(
                           isPlaying
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: AppColors.midnight,
+                          color: Colors.white,
                           size: 21,
                         ),
                 ),
@@ -713,19 +700,26 @@ class _NoticeBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.amber.withValues(alpha: 0.09),
+        color: AppColors.amberSoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.amber.withValues(alpha: 0.25)),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.3)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.amber),
+          const Icon(
+            Icons.info_outline_rounded,
+            color: Color(0xFF8A6420),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(fontSize: 12.5, height: 1.45),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppColors.ink,
+              ),
             ),
           ),
           IconButton(
@@ -796,7 +790,10 @@ class _SeriesCard extends StatelessWidget {
                 bengali ? series.titleBn : series.titleEn,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const Spacer(),
               Text(

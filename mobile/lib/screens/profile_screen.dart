@@ -123,7 +123,7 @@ class ProfileScreen extends StatelessWidget {
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.ivory,
+                color: AppColors.softFill,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.line),
               ),
@@ -200,14 +200,12 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.navySoft, Color(0xFF57458C)],
-        ),
-        borderRadius: BorderRadius.circular(28),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,14 +222,14 @@ class _ProfileHeader extends StatelessWidget {
                       state.displayName,
                       key: const Key('profile-name'),
                       style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: Colors.white),
+                          ?.copyWith(color: AppColors.ink),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       state.email ?? context.tr('অতিথি সেশন', 'Guest session'),
                       key: const Key('profile-email'),
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.muted,
                         fontSize: 13,
                       ),
                     ),
@@ -279,13 +277,13 @@ class _HeaderChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Colors.white70),
+          Icon(icon, size: 14, color: AppColors.tealDark),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -293,7 +291,7 @@ class _HeaderChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.ink,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -320,7 +318,20 @@ class _GuestAccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.info_outline_rounded, color: AppColors.amber),
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.amberSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.info_outline_rounded,
+                    size: 19,
+                    color: Color(0xFF8A6420),
+                  ),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

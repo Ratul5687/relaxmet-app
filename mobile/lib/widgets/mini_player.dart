@@ -30,20 +30,10 @@ class MiniPlayer extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1C3D60), Color(0xFF11233C)],
-          ),
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.9)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF020A18).withValues(alpha: 0.32),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          border: Border.all(color: AppColors.line),
+          boxShadow: AppShadows.lifted,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(20),
@@ -62,8 +52,8 @@ class MiniPlayer extends StatelessWidget {
                   LinearProgressIndicator(
                     value: progress,
                     minHeight: 3,
-                    backgroundColor: AppColors.line.withValues(alpha: 0.5),
-                    color: AppColors.cyan,
+                    backgroundColor: AppColors.line,
+                    color: AppColors.teal,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(11, 8, 9, 8),
@@ -72,16 +62,8 @@ class MiniPlayer extends StatelessWidget {
                         Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.16),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.28),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                            border: Border.all(color: AppColors.line),
+                            boxShadow: AppShadows.soft,
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(13),
@@ -134,14 +116,10 @@ class MiniPlayer extends StatelessWidget {
                         Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFF8AF0F4), AppColors.cyan],
-                            ),
+                            color: AppColors.teal,
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.cyan.withValues(alpha: 0.28),
+                                color: AppColors.teal.withValues(alpha: 0.26),
                                 blurRadius: 14,
                                 offset: const Offset(0, 4),
                               ),
@@ -161,14 +139,14 @@ class MiniPlayer extends StatelessWidget {
                                     height: 22,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.5,
-                                      color: AppColors.midnight,
+                                      color: Colors.white,
                                     ),
                                   )
                                 : Icon(
                                     controller.isPlaying
                                         ? Icons.pause_rounded
                                         : Icons.play_arrow_rounded,
-                                    color: AppColors.midnight,
+                                    color: Colors.white,
                                     size: 26,
                                   ),
                           ),

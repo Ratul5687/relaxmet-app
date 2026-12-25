@@ -24,6 +24,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(
         index: _index,
         children: [
@@ -38,71 +39,94 @@ class _MainShellState extends State<MainShell> {
           ProfileScreen(onOpenSaved: () => _selectTab(3)),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            child: DecoratedBox(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MiniPlayer(),
+            DecoratedBox(
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF0C1F37), AppColors.navy],
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.cyan.withValues(alpha: 0.18),
-                  ),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF020A18).withValues(alpha: 0.42),
-                    blurRadius: 24,
-                    offset: const Offset(0, -8),
-                  ),
-                ],
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: AppColors.line),
+                boxShadow: AppShadows.nav,
               ),
-              child: NavigationBar(
-                selectedIndex: _index,
-                onDestinationSelected: _selectTab,
-                destinations: [
-                  NavigationDestination(
-                    key: const Key('tab-home'),
-                    icon: const Icon(Icons.home_outlined),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: context.tr('হোম', 'Home'),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    height: 64,
+                    elevation: 0,
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: AppColors.tealSoft,
+                    indicatorShape: const StadiumBorder(),
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => TextStyle(
+                        fontSize: 9.5,
+                        height: 1.25,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: states.contains(WidgetState.selected)
+                            ? AppColors.tealDark
+                            : AppColors.muted,
+                      ),
+                    ),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (states) => IconThemeData(
+                        size: 22,
+                        color: states.contains(WidgetState.selected)
+                            ? AppColors.tealDark
+                            : AppColors.muted,
+                      ),
+                    ),
                   ),
-                  NavigationDestination(
-                    key: const Key('tab-mood'),
-                    icon: const Icon(Icons.mood_outlined),
-                    selectedIcon: const Icon(Icons.mood_rounded),
-                    label: context.tr('মুড', 'Mood'),
+                  child: NavigationBar(
+                    selectedIndex: _index,
+                    onDestinationSelected: _selectTab,
+                    destinations: [
+                      NavigationDestination(
+                        key: const Key('tab-home'),
+                        icon: const Icon(Icons.home_outlined),
+                        selectedIcon: const Icon(Icons.home_rounded),
+                        label: context.tr('হোম', 'Home'),
+                      ),
+                      NavigationDestination(
+                        key: const Key('tab-mood'),
+                        icon: const Icon(Icons.mood_outlined),
+                        selectedIcon: const Icon(Icons.mood_rounded),
+                        label: context.tr('মুড', 'Mood'),
+                      ),
+                      NavigationDestination(
+                        key: const Key('tab-audio'),
+                        icon: const Icon(Icons.headphones_outlined),
+                        selectedIcon: const Icon(Icons.headphones_rounded),
+                        label: context.tr('অডিও', 'Audio'),
+                      ),
+                      NavigationDestination(
+                        key: const Key('tab-saved'),
+                        icon: const Icon(Icons.bookmark_border_rounded),
+                        selectedIcon: const Icon(Icons.bookmark_rounded),
+                        label: context.tr('সংরক্ষিত', 'Saved'),
+                      ),
+                      NavigationDestination(
+                        key: const Key('tab-profile'),
+                        icon: const Icon(Icons.person_outline_rounded),
+                        selectedIcon: const Icon(Icons.person_rounded),
+                        label: context.tr('প্রোফাইল', 'Profile'),
+                      ),
+                    ],
                   ),
-                  NavigationDestination(
-                    key: const Key('tab-audio'),
-                    icon: const Icon(Icons.headphones_outlined),
-                    selectedIcon: const Icon(Icons.headphones_rounded),
-                    label: context.tr('অডিও', 'Audio'),
-                  ),
-                  NavigationDestination(
-                    key: const Key('tab-saved'),
-                    icon: const Icon(Icons.bookmark_border_rounded),
-                    selectedIcon: const Icon(Icons.bookmark_rounded),
-                    label: context.tr('সংরক্ষিত', 'Saved'),
-                  ),
-                  NavigationDestination(
-                    key: const Key('tab-profile'),
-                    icon: const Icon(Icons.person_outline_rounded),
-                    selectedIcon: const Icon(Icons.person_rounded),
-                    label: context.tr('প্রোফাইল', 'Profile'),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
