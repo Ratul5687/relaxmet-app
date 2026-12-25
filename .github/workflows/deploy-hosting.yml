@@ -35,7 +35,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # firebase-tools 16 refuses to run on Node 20 and aborts the deploy.
+          node-version: 22
 
       - name: Regenerate static pages and public Hosting payload
         run: |
@@ -54,10 +55,20 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Resolve admin dependencies
+        working-directory: admin
+        run: flutter pub get
+
+      # The console must never be deployed without passing analysis and tests.
+      - name: Analyze and test admin
+        working-directory: admin
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
       - name: Build admin web
         working-directory: admin
         run: |
-          flutter pub get
           flutter build web --release --no-web-resources-cdn --no-wasm-dry-run \
             --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_WEB_API_KEY }} \
             --dart-define=FIREBASE_APP_ID=${{ secrets.FIREBASE_WEB_APP_ID }} \
