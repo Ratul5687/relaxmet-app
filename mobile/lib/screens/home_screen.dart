@@ -612,7 +612,7 @@ class _FeaturedAudioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final minuteUnit = context.tr('মি', 'min');
-    final displayTitle = minutes > 0 ? '$title · $minutes $minuteUnit' : title;
+    final durationLabel = minutes > 0 ? '$minutes $minuteUnit' : '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Material(
@@ -668,7 +668,7 @@ class _FeaturedAudioCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        displayTitle,
+                        title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -691,16 +691,35 @@ class _FeaturedAudioCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        context.tr('শান্ত ও বিশ্রাম', 'Calm & rest'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          height: 1.3,
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              context.tr('শান্ত ও বিশ্রাম', 'Calm & rest'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                height: 1.3,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (durationLabel.isNotEmpty) ...[
+                            const SizedBox(width: 5),
+                            Text(
+                              '· $durationLabel',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                height: 1.3,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

@@ -303,7 +303,7 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 62,
+        height: 80,
         elevation: 0,
         backgroundColor: Colors.transparent,
         indicatorColor: Colors.transparent,

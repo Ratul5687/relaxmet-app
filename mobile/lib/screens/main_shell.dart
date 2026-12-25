@@ -57,7 +57,7 @@ class _MainShellState extends State<MainShell> {
                 borderRadius: BorderRadius.circular(30),
                 child: NavigationBarTheme(
                   data: NavigationBarThemeData(
-                    height: 64,
+                    height: 80,
                     elevation: 0,
                     backgroundColor: Colors.transparent,
                     surfaceTintColor: Colors.transparent,
