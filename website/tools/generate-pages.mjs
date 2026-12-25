@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://monerbondhu-wellness-web.web.app';
+const SITE = 'https://relaxmet.web.app';
 
 const pages = [
   { file: 'index.html', page: 'home', script: 'home', title: 'RelaxMet — অনুপ্রেরণা, জ্ঞান ও ফ্রি ডিজিটাল রিসোর্স', desc: 'বাংলাদেশের মানুষের জন্য অনুপ্রেরণামূলক গল্প, ব্যবহারিক জ্ঞান, PDF বই, নোট, অডিও ও ভিডিওর ফ্রি লাইব্রেরি।' },

@@ -80,6 +80,15 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: npx --yes firebase-tools@latest deploy --only hosting:website,hosting:admin --project monerbondhu-wellness --non-interactive
 
+      # Publishes the same payload to the RelaxMet branded sites
+      # (relaxmet.web.app and relaxmet-admin.web.app) so both URLs stay current
+      # during the brand migration.
+      - name: Deploy RelaxMet branded Hosting sites
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: npx --yes firebase-tools@latest deploy --only hosting --config firebase.relaxmet.json --project monerbondhu-wellness --non-interactive
+
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/firebase-sa.json"
