@@ -8,9 +8,10 @@ let releases = [];
 const validApk = (url) => typeof url === 'string' && /^https:\/\/\S+$/.test(url);
 
 // Firebase Hosting's Spark plan refuses to serve executable files, so the
-// canonical download link is the APK attached to the GitHub release. The tag is
-// versioned so an older demo keeps its own permanent link.
-const DIRECT_APK = 'https://github.com/Ratul5687/relaxmet-app/releases/download/relaxmet-demo-v1.1.0/app-release.apk';
+// canonical download link is the APK attached to the GitHub release. The
+// `relaxmet-apk` tag is re-uploaded by every Android publish, so this button
+// always serves the newest verified build.
+const DIRECT_APK = 'https://github.com/Ratul5687/relaxmet-app/releases/download/relaxmet-apk/app-release.apk';
 
 function downloadButton() {
   return `<div class="resource-actions"><a class="button" href="${DIRECT_APK}" target="_blank" rel="noopener">${lang === 'bn' ? 'APK ডাউনলোড করুন' : 'Download APK'}</a></div>`;
