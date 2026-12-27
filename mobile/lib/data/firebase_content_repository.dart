@@ -131,7 +131,9 @@ class FirebaseContentRepository implements RemoteContentRepository {
       RemoteCollections.banners ||
       RemoteCollections.faqs ||
       RemoteCollections.audioSeries ||
-      RemoteCollections.audioEpisodes => reference.where(
+      RemoteCollections.audioEpisodes ||
+      RemoteCollections.audioPlaylists ||
+      RemoteCollections.categories => reference.where(
         'published',
         isEqualTo: true,
       ),

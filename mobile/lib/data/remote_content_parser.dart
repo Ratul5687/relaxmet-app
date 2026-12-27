@@ -84,6 +84,32 @@ abstract final class RemoteContentParser {
     'published',
     'order',
   ];
+  static const _playlistFields = [
+    'titleBn',
+    'titleEn',
+    'descriptionBn',
+    'descriptionEn',
+    'coverUrl',
+    'items',
+    'itemCount',
+    'premiumOnly',
+    'featured',
+    'published',
+    'order',
+  ];
+  static const _categoryFields = [
+    'nameBn',
+    'nameEn',
+    'slug',
+    'kind',
+    'descriptionBn',
+    'descriptionEn',
+    'imageUrl',
+    'featured',
+    'active',
+    'published',
+    'order',
+  ];
   static const _planFields = [
     'titleBn',
     'titleEn',
@@ -170,6 +196,18 @@ abstract final class RemoteContentParser {
         documents,
         _episodeFields,
         _episode,
+      ),
+      RemoteCollections.audioPlaylists => _parseOrdered(
+        collection,
+        documents,
+        _playlistFields,
+        _playlist,
+      ),
+      RemoteCollections.categories => _parseOrdered(
+        collection,
+        documents,
+        _categoryFields,
+        _category,
       ),
       RemoteCollections.premiumPlans => _parseOrdered(
         collection,
@@ -483,6 +521,83 @@ abstract final class RemoteContentParser {
       descriptionBn: _optionalText(data, 'descriptionBn'),
       descriptionEn: _optionalText(data, 'descriptionEn'),
       audioUrl: audioUrl,
+    );
+  }
+
+  static RemoteAudioPlaylist? _playlist(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    if (data['published'] != true) return null;
+    final titleBn = _text(data, 'titleBn');
+    final order = _int(data, 'order');
+    if (titleBn == null ||
+        order == null ||
+        !_optionalTextValid(data, 'titleEn') ||
+        !_optionalTextValid(data, 'descriptionBn') ||
+        !_optionalTextValid(data, 'descriptionEn'))
+      return null;
+    final coverUrl = data['coverUrl'] == null
+        ? null
+        : _httpsUrl(data['coverUrl']);
+    if (data['coverUrl'] != null && coverUrl == null) return null;
+    return RemoteAudioPlaylist(
+      id: id,
+      titleBn: titleBn,
+      titleEn: _optionalText(data, 'titleEn'),
+      items: _playlistItems(data['items']),
+      order: order,
+      descriptionBn: _optionalText(data, 'descriptionBn'),
+      descriptionEn: _optionalText(data, 'descriptionEn'),
+      coverUrl: coverUrl,
+      premiumOnly: data['premiumOnly'] == true,
+      featured: data['featured'] == true,
+    );
+  }
+
+  static List<String> _playlistItems(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<String>()
+        .where(
+          (item) => item.startsWith('track:') || item.startsWith('episode:'),
+        )
+        .toList(growable: false);
+  }
+
+  static RemoteAudioCategory? _category(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    if (data['published'] != true ||
+        data['kind'] != 'audio' ||
+        data['active'] == false)
+      return null;
+    final slug = _text(data, 'slug');
+    final nameBn = _text(data, 'nameBn');
+    final nameEn = _text(data, 'nameEn');
+    final order = _int(data, 'order');
+    if (slug == null ||
+        nameBn == null ||
+        nameEn == null ||
+        order == null ||
+        !_optionalTextValid(data, 'descriptionBn') ||
+        !_optionalTextValid(data, 'descriptionEn'))
+      return null;
+    final imageUrl = data['imageUrl'] == null
+        ? null
+        : _httpsUrl(data['imageUrl']);
+    if (data['imageUrl'] != null && imageUrl == null) return null;
+    return RemoteAudioCategory(
+      id: id,
+      slug: slug,
+      nameBn: nameBn,
+      nameEn: nameEn,
+      order: order,
+      descriptionBn: _optionalText(data, 'descriptionBn'),
+      descriptionEn: _optionalText(data, 'descriptionEn'),
+      imageUrl: imageUrl,
+      featured: data['featured'] == true,
     );
   }
 

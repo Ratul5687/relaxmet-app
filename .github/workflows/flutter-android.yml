@@ -2,6 +2,11 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the APK to GitHub Releases and redeploy the site
+        type: boolean
+        default: false
   push:
     branches: [main, master]
     paths:
@@ -108,7 +113,10 @@ jobs:
       # Publishes the APK to a fixed release tag so the public website can pick
       # it up (see "Attach latest APK" in deploy-hosting.yml) and so the file is
       # always downloadable from the phone.
+      # Publishing is opt-in: verification runs must never replace the APK the
+      # owner already distributed.
       - name: Publish APK to GitHub Release
+        if: github.event_name == 'push' || inputs.publish
         uses: softprops/action-gh-release@v2
         with:
           tag_name: relaxmet-apk
@@ -124,6 +132,7 @@ jobs:
       # Redeploy the website so the freshly built APK is copied into
       # /assets/downloads/relaxmet.apk and the download button appears.
       - name: Trigger hosting deploy
+        if: github.event_name == 'push' || inputs.publish
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

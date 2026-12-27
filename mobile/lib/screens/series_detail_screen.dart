@@ -57,6 +57,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         // Entitlement was verified by the server before this URL was issued.
         premium: false,
         demo: false,
+        seriesId: _series.id,
       );
       final started = await controller.select(track);
       if (!mounted) return;

@@ -18,6 +18,8 @@ abstract final class RemoteCollections {
   static const audioContent = 'audioContent';
   static const audioSeries = 'audioSeries';
   static const audioEpisodes = 'audioEpisodes';
+  static const audioPlaylists = 'audioPlaylists';
+  static const categories = 'categories';
   static const premiumPlans = 'premiumPlans';
   static const wellnessActivities = 'wellnessActivities';
   static const banners = 'banners';
@@ -30,6 +32,8 @@ abstract final class RemoteCollections {
     audioContent,
     audioSeries,
     audioEpisodes,
+    audioPlaylists,
+    categories,
     premiumPlans,
     wellnessActivities,
     banners,
@@ -340,6 +344,69 @@ class RemoteAudioSeries {
   Duration get totalDuration => Duration(seconds: totalDurationSeconds);
 }
 
+/// A listening category created in the Content Studio. Categories are display
+/// metadata only; the app never derives access rights from them.
+@immutable
+class RemoteAudioCategory {
+  const RemoteAudioCategory({
+    required this.id,
+    required this.slug,
+    required this.nameBn,
+    required this.nameEn,
+    required this.order,
+    this.descriptionBn,
+    this.descriptionEn,
+    this.imageUrl,
+    this.featured = false,
+  });
+
+  final String id;
+  final String slug;
+  final String nameBn;
+  final String nameEn;
+  final int order;
+  final String? descriptionBn;
+  final String? descriptionEn;
+  final String? imageUrl;
+  final bool featured;
+
+  String name(bool bengali) => bengali ? nameBn : nameEn;
+}
+
+/// A curated list of tracks and episodes. Items are "track:<id>" or
+/// "episode:<id>" so ordering survives as a plain list.
+@immutable
+class RemoteAudioPlaylist {
+  const RemoteAudioPlaylist({
+    required this.id,
+    required this.titleBn,
+    required this.titleEn,
+    required this.items,
+    required this.order,
+    this.descriptionBn,
+    this.descriptionEn,
+    this.coverUrl,
+    this.premiumOnly = false,
+    this.featured = false,
+  });
+
+  final String id;
+  final String titleBn;
+  final String titleEn;
+  final List<String> items;
+  final int order;
+  final String? descriptionBn;
+  final String? descriptionEn;
+  final String? coverUrl;
+  final bool premiumOnly;
+  final bool featured;
+
+  String title(bool bengali) =>
+      bengali ? titleBn : (titleEn.isEmpty ? titleBn : titleEn);
+
+  String? description(bool bengali) => bengali ? descriptionBn : descriptionEn;
+}
+
 /// One episode of a series. Premium episodes deliberately carry no public media
 /// URL: the file never reaches the device until an entitlement check issues it.
 @immutable
@@ -392,6 +459,17 @@ class RemoteContentData {
       _typed(RemoteCollections.audioSeries);
   List<RemoteAudioEpisode> get audioEpisodes =>
       _typed(RemoteCollections.audioEpisodes);
+  List<RemoteAudioPlaylist> get audioPlaylists =>
+      _typed(RemoteCollections.audioPlaylists);
+  List<RemoteAudioCategory> get audioCategories =>
+      _typed(RemoteCollections.categories);
+
+  RemoteAudioSeries? seriesById(String id) {
+    for (final series in audioSeries) {
+      if (series.id == id) return series;
+    }
+    return null;
+  }
 
   /// Episodes of one series in playback order.
   List<RemoteAudioEpisode> episodesOf(String seriesId) {

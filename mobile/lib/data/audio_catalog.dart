@@ -16,6 +16,7 @@ class AudioTrack {
     this.audioUrl,
     this.premium = false,
     this.demo = true,
+    this.seriesId,
   });
 
   final String id;
@@ -29,6 +30,9 @@ class AudioTrack {
   final String? audioUrl;
   final bool premium;
   final bool demo;
+
+  /// Series that owns this track when it is an episode. Used for analytics.
+  final String? seriesId;
 
   bool get isNetwork => audioUrl != null;
 
