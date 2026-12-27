@@ -451,6 +451,8 @@ void main() {
         RemoteCollections.audioContent,
         RemoteCollections.audioSeries,
         RemoteCollections.audioEpisodes,
+        RemoteCollections.audioPlaylists,
+        RemoteCollections.categories,
         RemoteCollections.wellnessActivities,
         RemoteCollections.banners,
         RemoteCollections.appSettings,
