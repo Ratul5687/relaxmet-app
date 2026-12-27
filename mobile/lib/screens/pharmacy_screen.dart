@@ -42,7 +42,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
             _TopBar(
               tab: _tab,
               cartCount: controller.totalItems,
-              onBack: _tab == 0 ? null : () => setState(() => _tab = 0),
+              onBack: _tab == 0
+                  ? () => Navigator.of(context).maybePop()
+                  : () => setState(() => _tab = 0),
               onCart: () => setState(() => _tab = 2),
             ),
             if (remote.isUsingCachedContent)
@@ -115,7 +117,7 @@ class _TopBar extends StatelessWidget {
 
   final int tab;
   final int cartCount;
-  final VoidCallback? onBack;
+  final VoidCallback onBack;
   final VoidCallback onCart;
 
   static const _titles = [
@@ -129,36 +131,35 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = _titles[tab];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+      padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
       child: Row(
         children: [
-          if (onBack != null)
-            IconButton(
-              onPressed: onBack,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 17,
-                color: PharmacyColors.ink,
-              ),
-            )
-          else
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: PharmacyColors.green.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: PharmacyColors.green.withValues(alpha: 0.35),
-                ),
-              ),
-              child: const Icon(
-                Icons.spa_rounded,
-                size: 18,
-                color: PharmacyColors.green,
+          IconButton(
+            onPressed: onBack,
+            visualDensity: VisualDensity.compact,
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 17,
+              color: PharmacyColors.ink,
+            ),
+          ),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: PharmacyColors.green.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: PharmacyColors.green.withValues(alpha: 0.35),
               ),
             ),
+            child: const Icon(
+              Icons.spa_rounded,
+              size: 17,
+              color: PharmacyColors.green,
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -166,13 +167,15 @@ class _TopBar extends StatelessWidget {
               children: [
                 Text(
                   context.tr(title.$1, title.$2),
-                  style: TextStyle(
-                    fontSize: onBack == null ? 15 : 14,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: PharmacyColors.ink,
                   ),
                 ),
-                if (onBack == null)
+                if (tab == 0)
                   const Text(
                     'Relax Your Mind',
                     style: TextStyle(
