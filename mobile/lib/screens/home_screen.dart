@@ -391,8 +391,8 @@ class HomeScreen extends StatelessWidget {
                                   icon: Icons.medication_rounded,
                                   title: context.tr('ফার্মেসি', 'Pharmacy'),
                                   subtitle: context.tr(
-                                    'ডেমো কার্ট ও অর্ডার',
-                                    'Demo cart & orders',
+                                    'প্রকৃত ঔষধ তালিকা',
+                                    'Live medicine list',
                                   ),
                                   background: AppColors.peachSoft,
                                   accent: const Color(0xFF8A5628),

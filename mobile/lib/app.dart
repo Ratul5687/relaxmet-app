@@ -67,6 +67,9 @@ class _RelaxMetAppState extends State<RelaxMetApp> {
   void _syncRemoteContent() {
     _audio.setRemoteTracks(_remote.content.audio);
     _wellness.setRemoteActivities(_remote.content.wellnessActivities);
+    // Only a live remote controller owns the pharmacy catalogue; a disabled
+    // controller (offline build or tests) must not wipe injected medicines.
+    if (_remote.enabled) _pharmacy.setMedicines(_remote.content.medicines);
   }
 
   @override

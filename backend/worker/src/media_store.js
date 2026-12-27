@@ -44,9 +44,11 @@ const COLLECTION_KIND = {
   audioEpisodes: 'audio',
   audioEpisodeAssets: 'audio',
   audioSeries: 'image',
+  audioPlaylists: 'image',
   categories: 'image',
   banners: 'image',
   articles: 'image',
+  medicines: 'image',
   resources: 'document',
   professionals: 'image',
   videoContent: 'document',
@@ -291,10 +293,13 @@ export async function serveMedia(env, request, url) {
 }
 
 /** Deletes one stored object. Used when an admin removes or replaces media. */
-export async function deleteMedia(env, request) {
+export async function deleteMedia(env, request, keyOverride) {
   if (!env.MEDIA) throw mediaError('setupRequired', 'MEDIA_KV_MISSING: media storage is not bound.', 503);
-  const body = await request.json().catch(() => null);
-  const key = typeof body?.key === 'string' ? body.key.trim() : '';
+  let key = typeof keyOverride === 'string' ? keyOverride.trim() : '';
+  if (!key) {
+    const body = await request.json().catch(() => null);
+    key = typeof body?.key === 'string' ? body.key.trim() : '';
+  }
   if (!key.startsWith(`${MEDIA_PREFIX}/`)) {
     throw mediaError('invalidRequest', 'A stored media key is required.', 400);
   }

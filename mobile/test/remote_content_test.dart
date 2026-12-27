@@ -113,6 +113,27 @@ Map<String, dynamic> faq() => {
 RemoteDocument remoteAudio([String title = 'Remote calm']) =>
     RemoteDocument('night_rest', audio(title));
 
+Map<String, dynamic> medicine({
+  String name = 'Napa 500',
+  int priceCents = 2525,
+  bool active = true,
+  bool published = true,
+  bool prescriptionRequired = false,
+  Object? category = 'painRelief',
+  Object? imageUrl,
+}) => {
+  'nameBn': name,
+  'nameEn': name,
+  'genericName': 'Paracetamol',
+  'category': category,
+  'priceCents': priceCents,
+  'currency': 'BDT',
+  'prescriptionRequired': prescriptionRequired,
+  'active': active,
+  'published': published,
+  'imageUrl': imageUrl,
+};
+
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 
 Future<AppState> signedIn() async {
@@ -128,6 +149,46 @@ Future<AppState> signedIn() async {
 }
 
 void main() {
+  test('only active and published medicines reach the app', () {
+    final parsed = RemoteContentParser.parse(RemoteCollections.medicines, [
+      RemoteDocument('napa', medicine()),
+      RemoteDocument('inactive', medicine(name: 'Hidden inactive', active: false)),
+      RemoteDocument('draft', medicine(name: 'Hidden draft', published: false)),
+      RemoteDocument(
+        'insecure-image',
+        medicine(name: 'Insecure image', imageUrl: 'http://cdn.example.com/a.jpg'),
+      ),
+      RemoteDocument(
+        'unknown-category',
+        medicine(name: 'Unknown category', category: 'madeUp', prescriptionRequired: true),
+      ),
+      RemoteDocument('negative-price', medicine(name: 'Negative', priceCents: -1)),
+    ]);
+
+    final items = parsed.items.cast<RemoteMedicine>();
+    expect(items, hasLength(3));
+    expect(
+      items.map((item) => item.id),
+      containsAll(<String>['napa', 'insecure-image', 'unknown-category']),
+    );
+
+    final napa = items.firstWhere((item) => item.id == 'napa');
+    expect(napa.price, '৳25.25');
+    expect(napa.category, MedicineCategory.painRelief);
+    expect(napa.prescriptionRequired, isFalse);
+
+    // A broken image URL must not hide a published medicine.
+    expect(
+      items.firstWhere((item) => item.id == 'insecure-image').imageUrl,
+      isNull,
+    );
+    expect(
+      items.firstWhere((item) => item.id == 'unknown-category').category,
+      MedicineCategory.other,
+    );
+    expect(parsed.rejectedDocumentCount, 3);
+  });
+
   test('parsers enforce verification, publication, and valid values', () {
     final doctors = RemoteContentParser.parse(RemoteCollections.professionals, [
       RemoteDocument('valid', doctor()),

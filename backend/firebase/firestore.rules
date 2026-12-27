@@ -436,12 +436,19 @@ service cloud.firestore {
       return requiredString(data.pharmacyPartnerId, 128)
         && requiredString(data.nameBn, 200)
         && optionalString(data.get('nameEn', ''), 200)
+        && optionalString(data.get('genericName', ''), 200)
         && data.priceCents is int
         && data.priceCents >= 0
         && data.priceCents <= 100000000
         && requiredString(data.currency, 3)
         && data.prescriptionRequired is bool
-        && data.active is bool;
+        && data.active is bool
+        && optionalString(data.get('category', ''), 40)
+        && optionalString(data.get('packSize', ''), 80)
+        && optionalString(data.get('descriptionBn', ''), 2000)
+        && optionalString(data.get('descriptionEn', ''), 2000)
+        && validUrl(data.get('imageUrl', null))
+        && data.get('published', false) is bool;
     }
 
     function validPharmacyPartner() {
@@ -1126,7 +1133,11 @@ service cloud.firestore {
     }
 
     match /medicines/{medicineId} {
-      allow read: if resource.data.active == true || canManagePharmacy();
+      // App users only ever see medicines the pharmacy explicitly published and
+      // kept active; pharmacy admins keep full read access for editing.
+      allow read: if (resource.data.get('active', false) == true
+          && resource.data.get('published', false) == true)
+        || canManagePharmacy();
       allow create: if canManagePharmacy() && validMedicine()
         && validCreate('medicines', medicineId);
       allow update: if canManagePharmacy() && validMedicine()

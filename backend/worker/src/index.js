@@ -268,7 +268,9 @@ async function requireAdmin(env, request) {
 // Media uploads are restricted to accounts that the Firestore admin directory
 // marks as an active super admin or content admin. The configured owner email
 // remains a fallback so the console can never be locked out of its own media.
-async function requireMediaAdmin(env, request) {
+// `allowPharmacy` opens the pharmacy medicine image scope to pharmacy admins
+// only; audio and other content scopes stay closed to them.
+async function requireMediaAdmin(env, request, { allowPharmacy = false } = {}) {
   const user = await verifyIdToken(env, request);
   let allowed = false;
   try {
@@ -276,7 +278,9 @@ async function requireMediaAdmin(env, request) {
     const roles = Array.isArray(document?.data?.roles) ? document.data.roles : [];
     allowed =
       document?.data?.active === true &&
-      (roles.includes('superAdmin') || roles.includes('contentAdmin'));
+      (roles.includes('superAdmin') ||
+        roles.includes('contentAdmin') ||
+        (allowPharmacy && roles.includes('pharmacyAdmin')));
   } catch {
     allowed = false;
   }
@@ -959,7 +963,10 @@ export default {
           return await buildStreamResponse(env, url);
         // ---------------------------------------------------- Content Studio media
         case 'POST /v1/media/upload': {
-          const user = await requireMediaAdmin(env, request);
+          const scope = (url.searchParams.get('scope') || '').trim();
+          const user = await requireMediaAdmin(env, request, {
+            allowPharmacy: scope === 'medicines',
+          });
           return json(await uploadMedia(env, request, user, url));
         }
         case 'POST /v1/media/premium-audio': {
@@ -980,8 +987,12 @@ export default {
           return json(result);
         }
         case 'POST /v1/media/delete': {
-          await requireMediaAdmin(env, request);
-          return json(await deleteMedia(env, request));
+          const body = await request.json().catch(() => null);
+          const key = typeof body?.key === 'string' ? body.key.trim() : '';
+          await requireMediaAdmin(env, request, {
+            allowPharmacy: key.startsWith('media/public/medicines/'),
+          });
+          return json(await deleteMedia(env, request, key));
         }
         case 'POST /v1/media/list': {
           await requireMediaAdmin(env, request);

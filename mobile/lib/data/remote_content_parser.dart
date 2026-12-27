@@ -162,6 +162,19 @@ abstract final class RemoteContentParser {
     'featuredTrackId',
     'home',
   ];
+  static const _medicineFields = [
+    'nameBn',
+    'nameEn',
+    'genericName',
+    'category',
+    'priceCents',
+    'currency',
+    'prescriptionRequired',
+    'packSize',
+    'descriptionBn',
+    'descriptionEn',
+    'imageUrl',
+  ];
   static const _routes = {
     '/audio',
     '/wellness',
@@ -229,6 +242,7 @@ abstract final class RemoteContentParser {
         _faq,
       ),
       RemoteCollections.appSettings => _parseSettings(documents),
+      RemoteCollections.medicines => _parseMedicines(documents),
       _ => const RemoteParsedCollection(
         items: [],
         documents: [],
@@ -279,6 +293,58 @@ abstract final class RemoteContentParser {
   ) {
     final documents = [...source]..sort(_orderThenId);
     return _parseDocuments(documents, fields, parser);
+  }
+
+  static RemoteParsedCollection _parseMedicines(
+    List<RemoteDocument> source,
+  ) {
+    final documents = [...source]..sort((a, b) => a.id.compareTo(b.id));
+    final result = _parseDocuments(
+      documents,
+      _medicineFields,
+      _medicine,
+    );
+    result.items.sort((a, b) {
+      final left = a as RemoteMedicine;
+      final right = b as RemoteMedicine;
+      final byName = left.nameEn.toLowerCase().compareTo(
+        right.nameEn.toLowerCase(),
+      );
+      return byName != 0 ? byName : left.id.compareTo(right.id);
+    });
+    return result;
+  }
+
+  static RemoteMedicine? _medicine(String id, Map<String, dynamic> data) {
+    if (data['active'] != true || data['published'] != true) return null;
+    final nameEn = _text(data, 'nameEn');
+    final nameBn = _text(data, 'nameBn');
+    final displayName = nameEn ?? nameBn;
+    final price = _int(data, 'priceCents');
+    if (displayName == null ||
+        price == null ||
+        price < 0 ||
+        !_optionalTextValid(data, 'genericName') ||
+        !_optionalTextValid(data, 'packSize') ||
+        !_optionalTextValid(data, 'descriptionBn') ||
+        !_optionalTextValid(data, 'descriptionEn'))
+      return null;
+    return RemoteMedicine(
+      id: id,
+      nameBn: nameBn ?? displayName,
+      nameEn: nameEn ?? displayName,
+      genericName: _optionalText(data, 'genericName'),
+      category: MedicineCategory.fromName(data['category']),
+      priceCents: price,
+      currency: _currency(data['currency']) ?? 'BDT',
+      prescriptionRequired: data['prescriptionRequired'] == true,
+      packSize: _optionalText(data, 'packSize'),
+      descriptionBn: _optionalText(data, 'descriptionBn'),
+      descriptionEn: _optionalText(data, 'descriptionEn'),
+      // A malformed image URL falls back to the built-in placeholder rather
+      // than hiding a published medicine from the catalogue.
+      imageUrl: _optionalUrl(data, 'imageUrl'),
+    );
   }
 
   static RemoteParsedCollection _parseBanners(

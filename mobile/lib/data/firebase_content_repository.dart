@@ -145,6 +145,11 @@ class FirebaseContentRepository implements RemoteContentRepository {
         'isPublic',
         isEqualTo: true,
       ),
+      // The two filters match the security rule, so Firestore can prove the
+      // query only returns medicines the app is allowed to read.
+      RemoteCollections.medicines => reference
+          .where('active', isEqualTo: true)
+          .where('published', isEqualTo: true),
       _ => throw ArgumentError.value(collection, 'collection', 'Not public'),
     };
   }

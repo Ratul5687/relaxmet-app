@@ -25,6 +25,7 @@ abstract final class RemoteCollections {
   static const banners = 'banners';
   static const faqs = 'faqs';
   static const appSettings = 'appSettings';
+  static const medicines = 'medicines';
 
   static const all = [
     professionals,
@@ -39,6 +40,7 @@ abstract final class RemoteCollections {
     banners,
     faqs,
     appSettings,
+    medicines,
   ];
 }
 
@@ -442,6 +444,93 @@ class RemoteAudioEpisode {
   bool get requiresSubscription => !isFree;
 }
 
+/// Catalogue categories managed from the Admin Panel. Unknown values fall back
+/// to [other] so a newly typed category never hides a published medicine.
+enum MedicineCategory {
+  painRelief('ব্যথা ও জ্বর', 'Pain & fever'),
+  antibiotic('অ্যান্টিবায়োটিক', 'Antibiotics'),
+  gastric('গ্যাস্ট্রিক ও হজম', 'Gastric & digestion'),
+  respiratory('সর্দি, কাশি ও অ্যালার্জি', 'Cold, cough & allergy'),
+  vitamin('ভিটামিন ও সাপ্লিমেন্ট', 'Vitamins & supplements'),
+  diabetes('ডায়াবেটিস', 'Diabetes'),
+  heart('হার্ট ও রক্তচাপ', 'Heart & blood pressure'),
+  skin('ত্বক ও চুল', 'Skin & hair'),
+  eyeEar('চোখ ও কান', 'Eye & ear'),
+  neuro('স্নায়ু ও মানসিক স্বাস্থ্য', 'Neuro & mental health'),
+  sexualHealth('পুরুষ স্বাস্থ্য', "Men's health"),
+  firstAid('প্রাথমিক চিকিৎসা', 'First aid'),
+  other('অন্যান্য', 'Other');
+
+  const MedicineCategory(this.labelBn, this.labelEn);
+
+  final String labelBn;
+  final String labelEn;
+
+  String label(bool bengali) => bengali ? labelBn : labelEn;
+
+  static MedicineCategory fromName(Object? value) {
+    if (value is! String) return MedicineCategory.other;
+    for (final category in MedicineCategory.values) {
+      if (category.name == value.trim()) return category;
+    }
+    return MedicineCategory.other;
+  }
+}
+
+/// One medicine published by the pharmacy partner. Prices are always taken from
+/// Firestore; the app never writes or adjusts them locally.
+@immutable
+class RemoteMedicine {
+  const RemoteMedicine({
+    required this.id,
+    required this.nameBn,
+    required this.nameEn,
+    required this.genericName,
+    required this.category,
+    required this.priceCents,
+    required this.currency,
+    required this.prescriptionRequired,
+    required this.packSize,
+    required this.descriptionBn,
+    required this.descriptionEn,
+    required this.imageUrl,
+  });
+
+  final String id;
+  final String nameBn;
+  final String nameEn;
+  final String genericName;
+  final MedicineCategory category;
+  final int priceCents;
+  final String currency;
+  final bool prescriptionRequired;
+  final String packSize;
+  final String descriptionBn;
+  final String descriptionEn;
+  final String? imageUrl;
+
+  String name(bool bengali) {
+    if (bengali && nameBn.trim().isNotEmpty) return nameBn.trim();
+    return nameEn.trim().isNotEmpty ? nameEn.trim() : nameBn.trim();
+  }
+
+  String get price => formatMinorUnits(priceCents, currency);
+
+  String? description(bool bengali) {
+    final value = (bengali ? descriptionBn : descriptionEn).trim();
+    return value.isEmpty ? null : value;
+  }
+
+  /// Case-insensitive match used by the pharmacy search field.
+  bool matches(String query) {
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return true;
+    return nameBn.toLowerCase().contains(needle) ||
+        nameEn.toLowerCase().contains(needle) ||
+        genericName.toLowerCase().contains(needle);
+  }
+}
+
 @immutable
 class RemoteContentData {
   const RemoteContentData(this.collections);
@@ -484,6 +573,9 @@ class RemoteContentData {
       _typed(RemoteCollections.wellnessActivities);
   List<RemoteBanner> get banners => _typed(RemoteCollections.banners);
   List<RemoteFaq> get faqs => _typed(RemoteCollections.faqs);
+
+  /// Active + published medicines from the Admin Panel catalogue.
+  List<RemoteMedicine> get medicines => _typed(RemoteCollections.medicines);
 
   RemoteAppSettings get settings {
     final items = collections[RemoteCollections.appSettings];

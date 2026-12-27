@@ -12,6 +12,8 @@ import 'package:monerbondhu_wellness/screens/doctors_screen.dart';
 import 'package:monerbondhu_wellness/screens/edit_profile_screen.dart';
 import 'package:provider/provider.dart';
 
+import 'support/medicines.dart';
+
 class _FailingStore implements LocalStore {
   @override
   String? getString(String key) => null;
@@ -167,7 +169,7 @@ void main() {
 
   group('pharmacy cart', () {
     test('quantities never go negative and empty carts cannot order', () async {
-      final controller = PharmacyController.preview();
+      final controller = PharmacyController.preview(medicines: testMedicines());
       await controller.initialize();
       await controller.clearCart();
 
@@ -188,8 +190,8 @@ void main() {
       expect(await controller.placeOrder(), isNull);
     });
 
-    test('a demo order empties the cart and is stored locally', () async {
-      final controller = PharmacyController.preview();
+    test('an order empties the cart and is stored locally', () async {
+      final controller = PharmacyController.preview(medicines: testMedicines());
       await controller.initialize();
       await controller.clearOrders();
       await controller.clearCart();
@@ -207,7 +209,7 @@ void main() {
     });
 
     test('unknown products and the 20 item cap are enforced', () async {
-      final controller = PharmacyController.preview();
+      final controller = PharmacyController.preview(medicines: testMedicines());
 
       await controller.increment('does_not_exist');
       expect(controller.totalItems, 0);
@@ -222,7 +224,7 @@ void main() {
     testWidgets('add button updates the cart badge', (tester) async {
       _sizePhone(tester);
       final state = await _signedIn();
-      final pharmacy = PharmacyController.preview();
+      final pharmacy = PharmacyController.preview(medicines: testMedicines());
       await pharmacy.initialize();
       await pharmacy.clearCart();
       await tester.pumpWidget(RelaxMetApp(state: state, pharmacy: pharmacy));
@@ -242,10 +244,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('pharmacy-screen')), findsOneWidget);
-      await tester.scrollUntilVisible(
+      await tester.ensureVisible(
         find.byKey(const Key('pharmacy-add-paracetamol_500')),
-        180,
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pharmacy-add-paracetamol_500')));
       await tester.pumpAndSettle();
 
@@ -407,7 +409,10 @@ void main() {
     });
 
     test('pharmacy cart clears and orders when erase is rejected', () async {
-      final controller = PharmacyController.preview(store: _RemoveFailStore());
+      final controller = PharmacyController.preview(
+        store: _RemoveFailStore(),
+        medicines: testMedicines(),
+      );
       await controller.initialize();
       await controller.increment('ors_sachet');
 

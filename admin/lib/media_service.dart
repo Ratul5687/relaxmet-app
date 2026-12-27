@@ -90,6 +90,7 @@ abstract final class MediaValidation {
     'resources',
     'categories',
     'videoContent',
+    'medicines',
   };
 
   static const _rules = <MediaKind, _MediaRule>{

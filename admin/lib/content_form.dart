@@ -415,7 +415,34 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
           validator: (value) => _validateTextField(field, value),
         ),
         if (media) ...[
-          const SizedBox(height: 7),
+          const SizedBox(height: 9),
+          if (field.kind == FieldKind.image && _previewUrl(field) != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    _previewUrl(field)!,
+                    key: Key('image-preview-${field.key}'),
+                    width: 96,
+                    height: 96,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      width: 96,
+                      height: 96,
+                      color: AdminColors.elevated,
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.broken_image_outlined,
+                        color: AdminColors.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -447,6 +474,16 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
                         : 'View file',
                   ),
                 ),
+              if (enabled &&
+                  (_pendingUploads.containsKey(field.key) ||
+                      (_controllers[field.key]?.text.trim().isNotEmpty ??
+                          false)))
+                TextButton.icon(
+                  key: Key('remove-${field.key}'),
+                  onPressed: () => _removeMedia(field),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Remove'),
+                ),
               if (_isPremiumEpisodeAudio(field))
                 const Text(
                   'Stored privately: premium audio never receives a public link.',
@@ -457,6 +494,31 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
         ],
       ],
     );
+  }
+
+  /// Clears the field and, when the file lives in RelaxMet media storage,
+  /// removes the stored object so replacements do not leave orphans behind.
+  Future<void> _removeMedia(FieldSpec field) async {
+    final current = _controllers[field.key]?.text.trim() ?? '';
+    setState(() {
+      _controllers[field.key]?.clear();
+      _pendingUploads.remove(field.key);
+      _error = null;
+      _uploadNotice = 'File removed. Save the record to apply the change.';
+    });
+    if (current.isEmpty) return;
+    final uri = Uri.tryParse(current);
+    final key = uri?.queryParameters['key'] ?? '';
+    if (!key.startsWith('media/')) return;
+    final uploader = context.read<MediaUploader?>();
+    if (uploader == null) return;
+    try {
+      await uploader.delete(
+        UploadedMedia(downloadUrl: current, path: key),
+      );
+    } catch (_) {
+      // The record no longer references the file; an orphan is harmless.
+    }
   }
 
   String? _validateTextField(FieldSpec field, String? raw) {
