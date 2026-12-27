@@ -709,7 +709,10 @@ class _MedicineCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           medicine.price,
@@ -719,15 +722,17 @@ class _MedicineCard extends StatelessWidget {
                             color: AppColors.tealDark,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         if (medicine.prescriptionRequired)
-                          Flexible(
-                            child: StatusPill(
-                              label: context.tr('Rx প্রয়োজন', 'Rx required'),
-                              icon: Icons.assignment_outlined,
-                              color: AppColors.coral,
-                            ),
+                          StatusPill(
+                            label: context.tr('Rx প্রয়োজন', 'Rx required'),
+                            icon: Icons.assignment_outlined,
+                            color: AppColors.coral,
                           ),
+                        StatusPill(
+                          label: context.tr('তালিকায় আছে', 'Listed'),
+                          icon: Icons.check_circle_outline,
+                          color: AppColors.teal,
+                        ),
                       ],
                     ),
                   ],
