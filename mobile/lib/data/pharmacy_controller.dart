@@ -33,30 +33,80 @@ class PharmacyOrderLine {
 }
 
 @immutable
+class PharmacyAddress {
+  const PharmacyAddress({
+    required this.name,
+    required this.phone,
+    required this.line,
+  });
+
+  final String name;
+  final String phone;
+  final String line;
+
+  bool get isEmpty =>
+      name.trim().isEmpty && phone.trim().isEmpty && line.trim().isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'phone': phone,
+    'line': line,
+  };
+
+  static PharmacyAddress? fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final name = value['name'];
+    final phone = value['phone'];
+    final line = value['line'];
+    if (name is! String || phone is! String || line is! String) return null;
+    final address = PharmacyAddress(name: name, phone: phone, line: line);
+    return address.isEmpty ? null : address;
+  }
+}
+
+@immutable
 class PharmacyOrder {
   const PharmacyOrder({
     required this.id,
     required this.placedAt,
     required this.lines,
-    required this.totalCents,
+    required this.subtotalCents,
+    required this.deliveryFeeCents,
     required this.currency,
+    this.address,
+    this.status = 'saved',
   });
 
   final String id;
   final DateTime placedAt;
   final List<PharmacyOrderLine> lines;
-  final int totalCents;
+  final int subtotalCents;
+
+  /// Zero until a real delivery fee is configured by the pharmacy partner.
+  final int deliveryFeeCents;
   final String currency;
+  final PharmacyAddress? address;
+
+  /// Only `saved` is ever written today: no pharmacy fulfilment or payment
+  /// integration exists, so no later state is faked in the tracking screen.
+  final String status;
 
   int get itemCount => lines.fold(0, (total, line) => total + line.quantity);
 
+  int get totalCents => subtotalCents + deliveryFeeCents;
+
   String get total => formatMinorUnits(totalCents, currency);
+
+  String get subtotal => formatMinorUnits(subtotalCents, currency);
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'placedAt': placedAt.toIso8601String(),
-    'totalCents': totalCents,
+    'subtotalCents': subtotalCents,
+    'deliveryFeeCents': deliveryFeeCents,
     'currency': currency,
+    'status': status,
+    if (address != null) 'address': address!.toJson(),
     'lines': lines.map((line) => line.toJson()).toList(),
   };
 
@@ -71,16 +121,27 @@ class PharmacyOrder {
         .whereType<PharmacyOrderLine>()
         .toList();
     if (lines.isEmpty) return null;
+    final subtotal = value['subtotalCents'] is int
+        ? value['subtotalCents'] as int
+        : value['totalCents'] is int
+        ? value['totalCents'] as int
+        : 0;
+    final fee = value['deliveryFeeCents'] is int
+        ? value['deliveryFeeCents'] as int
+        : 0;
     return PharmacyOrder(
       id: id,
       placedAt:
           DateTime.tryParse(value['placedAt'] as String? ?? '') ??
           DateTime.now(),
       lines: lines,
-      totalCents: value['totalCents'] is int ? value['totalCents'] as int : 0,
+      subtotalCents: subtotal,
+      deliveryFeeCents: fee,
       currency: value['currency'] is String
           ? value['currency'] as String
           : 'BDT',
+      address: PharmacyAddress.fromJson(value['address']),
+      status: value['status'] is String ? value['status'] as String : 'saved',
     );
   }
 }
@@ -122,6 +183,7 @@ class PharmacyController extends ChangeNotifier {
 
   static const cartKey = 'pharmacy_cart_v1';
   static const ordersKey = 'pharmacy_orders_v1';
+  static const addressKey = 'pharmacy_address_v1';
   static const maxQuantityPerItem = 20;
 
   final LocalStore _store;
@@ -130,10 +192,15 @@ class PharmacyController extends ChangeNotifier {
   final List<PharmacyOrder> _orders = [];
 
   List<RemoteMedicine> _medicines = const [];
+  PharmacyAddress? _address;
   bool _isLoading = true;
   int _orderSequence = 0;
 
   bool get isLoading => _isLoading;
+
+  PharmacyAddress? get address => _address;
+
+  bool get hasAddress => _address != null;
 
   List<RemoteMedicine> get medicines => _medicines;
 
@@ -215,6 +282,14 @@ class PharmacyController extends ChangeNotifier {
         _cart.clear();
       }
     }
+    final rawAddress = _store.getString(addressKey);
+    if (rawAddress != null && rawAddress.isNotEmpty) {
+      try {
+        _address = PharmacyAddress.fromJson(jsonDecode(rawAddress));
+      } catch (_) {
+        _address = null;
+      }
+    }
     final rawOrders = _store.getString(ordersKey);
     if (rawOrders != null && rawOrders.isNotEmpty) {
       try {
@@ -269,12 +344,28 @@ class PharmacyController extends ChangeNotifier {
     }
   }
 
+  /// Saves a delivery address on this device (checkout pre-fill).
+  Future<void> saveAddress(PharmacyAddress address) async {
+    _address = address.isEmpty ? null : address;
+    notifyListeners();
+    try {
+      if (_address == null) {
+        await _store.remove(addressKey);
+      } else {
+        await _store.setString(addressKey, jsonEncode(_address!.toJson()));
+      }
+    } catch (_) {
+      // The address stays usable in memory if the local write fails.
+    }
+  }
+
   /// Saves an order on this device and clears the cart. Nothing is sent to a
-  /// pharmacy, which the UI states explicitly.
-  Future<PharmacyOrder?> placeOrder() async {
+  /// pharmacy, which the checkout and tracking screens state explicitly.
+  Future<PharmacyOrder?> placeOrder({PharmacyAddress? address}) async {
     if (_cart.isEmpty) return null;
     final rows = lines;
     if (rows.isEmpty) return null;
+    if (address != null && !address.isEmpty) await saveAddress(address);
     final orderLines = [
       for (final row in rows)
         PharmacyOrderLine(
@@ -283,12 +374,15 @@ class PharmacyController extends ChangeNotifier {
         ),
     ];
     _orderSequence++;
+    final now = _clock();
     final order = PharmacyOrder(
-      id: '${_clock().millisecondsSinceEpoch}-$_orderSequence',
-      placedAt: _clock(),
+      id: 'RM${_stamp(now)}$_orderSequence',
+      placedAt: now,
       lines: orderLines,
-      totalCents: subtotalCents,
+      subtotalCents: subtotalCents,
+      deliveryFeeCents: 0,
       currency: currency,
+      address: address ?? _address,
     );
     _orders.insert(0, order);
     _cart.clear();
@@ -296,6 +390,12 @@ class PharmacyController extends ChangeNotifier {
     await _persistCart();
     await _persistOrders();
     return order;
+  }
+
+  static String _stamp(DateTime value) {
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${two(value.year % 100)}${two(value.month)}${two(value.day)}'
+        '${two(value.hour)}${two(value.minute)}';
   }
 
   Future<void> clearOrders() async {

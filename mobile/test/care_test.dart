@@ -107,6 +107,13 @@ void main() {
 
     final state = await signedInState();
     final pharmacy = PharmacyController.preview(medicines: testMedicines());
+    await pharmacy.saveAddress(
+      const PharmacyAddress(
+        name: 'Test User',
+        phone: '01712345678',
+        line: 'Kumarkhali, Rajbari',
+      ),
+    );
 
     await tester.pumpWidget(RelaxMetApp(state: state, pharmacy: pharmacy));
 
@@ -121,6 +128,9 @@ void main() {
     );
     expect(find.byKey(const Key('pharmacy-card-ors_sachet')), findsOneWidget);
 
+    // Search lives on the All Medicines screen.
+    await tester.tap(find.byKey(const Key('pharmacy-search-launcher')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('pharmacy-search')), 'ORS');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pharmacy-card-ors_sachet')), findsOneWidget);
@@ -128,12 +138,15 @@ void main() {
       find.byKey(const Key('pharmacy-card-paracetamol_500')),
       findsNothing,
     );
-
-    await tester.enterText(find.byKey(const Key('pharmacy-search')), '');
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('pharmacy-add-paracetamol_500')));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('pharmacy-qty-paracetamol_500')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('pharmacy-plus-paracetamol_500')));
     await tester.pumpAndSettle();
     expect(pharmacy.totalItems, 2);
@@ -142,6 +155,10 @@ void main() {
     await tester.tap(find.byKey(const Key('pharmacy-open-cart')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pharmacy-order-summary')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pharmacy-checkout-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pharmacy-checkout-page')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('pharmacy-place-order')));
     await tester.pumpAndSettle();
@@ -152,11 +169,9 @@ void main() {
 
     expect(pharmacy.orders.length, 1);
     expect(pharmacy.cartEmpty, isTrue);
-    expect(find.byKey(const Key('pharmacy-cart-count')), findsNothing);
-    expect(
-      find.textContaining('nothing was sent to a pharmacy'),
-      findsOneWidget,
-    );
+    expect(pharmacy.orders.first.id.startsWith('RM'), isTrue);
+    expect(find.byKey(const Key('pharmacy-tracking-page')), findsOneWidget);
+    expect(find.byKey(const Key('pharmacy-order-code')), findsOneWidget);
   });
 
   testWidgets('premium screen keeps payment disabled', (tester) async {
