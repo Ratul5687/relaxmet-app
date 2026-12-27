@@ -5,9 +5,11 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_repository.dart';
 import 'app_theme.dart';
+import 'audio_probe.dart';
 import 'auth.dart';
 import 'content_schema.dart';
 import 'media_service.dart';
@@ -35,6 +37,8 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
   final _pendingUploads = <String, PickedMedia>{};
   late final TextEditingController _documentId;
   bool _busy = false;
+  double? _uploadProgress;
+  String? _uploadNotice;
   String? _error;
 
   ContentSchema get _schema => widget.schema;
@@ -138,7 +142,7 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
                     ],
                   ),
                 ),
-                if (_busy) const LinearProgressIndicator(minHeight: 2),
+                if (_busy) LinearProgressIndicator(minHeight: 2, value: _uploadProgress),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
@@ -184,6 +188,42 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
                                   child: _buildField(field, session.roles),
                                 ),
                               ),
+                          if (_uploadNotice != null)
+                            Container(
+                              key: const Key('editor-upload-notice'),
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AdminColors.cyan.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  if (_busy)
+                                    const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  else
+                                    const Icon(
+                                      Icons.cloud_done_outlined,
+                                      size: 18,
+                                      color: AdminColors.cyan,
+                                    ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _uploadProgress == null
+                                          ? _uploadNotice!
+                                          : '${_uploadNotice!} ${(_uploadProgress! * 100).round()}%',
+                                      style: const TextStyle(height: 1.4),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           if (_error != null)
                             Container(
                               key: const Key('editor-error'),
@@ -385,12 +425,32 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
                 key: Key('upload-${field.key}'),
                 onPressed: enabled ? () => _pickMedia(field) : null,
                 icon: const Icon(Icons.upload_file_outlined, size: 18),
-                label: Text('Choose ${field.kind.name}'),
+                label: Text(
+                  _pendingUploads[field.key] == null
+                      ? 'Choose ${field.kind.name}'
+                      : 'Replace ${field.kind.name}',
+                ),
               ),
               if (_pendingUploads[field.key] != null)
                 Text(
-                  '${_pendingUploads[field.key]!.name} · ${_pendingUploads[field.key]!.bytes.length} bytes',
+                  '${_pendingUploads[field.key]!.name} · ${_formatBytes(_pendingUploads[field.key]!.bytes.length)}',
                   style: const TextStyle(color: AdminColors.cyan, fontSize: 12),
+                )
+              else if (_previewUrl(field) != null)
+                TextButton.icon(
+                  key: Key('preview-${field.key}'),
+                  onPressed: () => _openPreview(field),
+                  icon: const Icon(Icons.play_circle_outline, size: 18),
+                  label: Text(
+                    field.kind == FieldKind.audio
+                        ? 'Preview audio'
+                        : 'View file',
+                  ),
+                ),
+              if (_isPremiumEpisodeAudio(field))
+                const Text(
+                  'Stored privately: premium audio never receives a public link.',
+                  style: TextStyle(color: AdminColors.amber, fontSize: 12),
                 ),
             ],
           ),
@@ -462,17 +522,66 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
   }
 
   Future<void> _pickMedia(FieldSpec field) async {
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _uploadNotice = null;
+    });
     try {
-      final picked = await context.read<MediaPicker>().pick(
-        mediaKindForField(field.kind),
+      final kind = mediaKindForField(field.kind);
+      final picked = await context.read<MediaPicker>().pick(kind);
+      if (picked == null || !mounted) return;
+      setState(() => _pendingUploads[field.key] = picked);
+      if (kind != MediaKind.audio) return;
+      final seconds = await probeAudioDuration(
+        bytes: picked.bytes,
+        name: picked.name,
       );
-      if (picked != null && mounted) {
-        setState(() => _pendingUploads[field.key] = picked);
-      }
+      if (!mounted || seconds == null) return;
+      final durationField = _schema.field('durationSeconds');
+      final controller = _controllers['durationSeconds'];
+      if (durationField == null || controller == null) return;
+      controller.text = '$seconds';
+      setState(
+        () => _uploadNotice =
+            'Detected duration: $seconds seconds. Save to store the file.',
+      );
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     }
+  }
+
+  bool _isPremiumEpisodeAudio(FieldSpec field) =>
+      _schema.collection == 'audioEpisodes' &&
+      field.key == 'audioUrl' &&
+      _booleans['isFree'] == false;
+
+  String? _previewUrl(FieldSpec field) {
+    final value = _controllers[field.key]?.text.trim() ?? '';
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) return null;
+    return value;
+  }
+
+  Future<void> _openPreview(FieldSpec field) async {
+    final url = _previewUrl(field);
+    if (url == null) return;
+    final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      setState(() => _error = 'The browser blocked the preview. Open $url manually.');
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '$bytes bytes';
+  }
+
+  void _reportProgress(double progress) {
+    if (!mounted) return;
+    setState(() => _uploadProgress = progress);
   }
 
   Map<String, dynamic> _values() {
@@ -501,6 +610,13 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
           final text = _controllers[field.key]!.text.trim();
           values[field.key] = text.isEmpty ? null : text;
       }
+      // Premium episodes must not carry a public URL. The security rules accept
+      // an empty string only, so never send null for this field.
+      if (_schema.collection == 'audioEpisodes' &&
+          field.key == 'audioUrl' &&
+          _booleans['isFree'] == false) {
+        values[field.key] = '';
+      }
     }
     return values;
   }
@@ -520,6 +636,7 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
     setState(() {
       _busy = true;
       _error = null;
+      _uploadProgress = null;
     });
     final completedUploads = <UploadedMedia>[];
     try {
@@ -527,11 +644,43 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
         if (uploader == null) {
           throw StateError('Media upload is not configured.');
         }
+        final field = _schema.field(entry.key)!;
+        if (_isPremiumEpisodeAudio(field)) {
+          final premium = uploader is PremiumAudioUploader
+              ? uploader as PremiumAudioUploader
+              : null;
+          if (premium == null) {
+            throw StateError('Premium audio storage is not configured.');
+          }
+          setState(() {
+            _uploadProgress = 0;
+            _uploadNotice = 'Uploading premium audio…';
+          });
+          await premium.uploadPremiumAudio(
+            episodeId: documentId,
+            file: entry.value,
+            onProgress: _reportProgress,
+          );
+          values['audioUrl'] = '';
+          if (mounted) {
+            setState(() {
+              _uploadProgress = null;
+              _uploadNotice =
+                  'Premium audio stored privately. Only subscribers can stream it.';
+            });
+          }
+          continue;
+        }
+        setState(() {
+          _uploadProgress = 0;
+          _uploadNotice = 'Uploading ${entry.value.name}…';
+        });
         final uploaded = await uploader.upload(
           collection: _schema.collection,
           documentId: documentId,
-          kind: mediaKindForField(_schema.field(entry.key)!.kind),
+          kind: mediaKindForField(field.kind),
           file: entry.value,
+          onProgress: _reportProgress,
         );
         completedUploads.add(uploaded);
         values[entry.key] = uploaded.downloadUrl;
@@ -541,6 +690,12 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
           if (existingName == null || existingName.isEmpty) {
             values['fileName'] = MediaValidation.safeFileName(entry.value.name);
           }
+        }
+        if (mounted) {
+          setState(() {
+            _uploadProgress = null;
+            _uploadNotice = 'Uploaded ${entry.value.name}.';
+          });
         }
       }
       _validatePublication(values);
@@ -567,6 +722,7 @@ class _ContentEditorDialogState extends State<ContentEditorDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
+          _uploadProgress = null;
           _error = error.toString();
         });
       }

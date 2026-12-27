@@ -1025,18 +1025,30 @@ class FakeMediaPicker implements MediaPicker {
   Future<PickedMedia?> pick(MediaKind kind) async => null;
 }
 
-class FakeMediaUploader implements MediaUploader {
+class FakeMediaUploader implements MediaUploader, PremiumAudioUploader {
   @override
   Future<UploadedMedia> upload({
     required String collection,
     required String documentId,
     required MediaKind kind,
     required PickedMedia file,
+    void Function(double progress)? onProgress,
   }) async {
+    onProgress?.call(1);
     return const UploadedMedia(
       downloadUrl: 'https://example.test/public-file',
-      path: 'public-content/test/file',
+      path: 'media/public/test/file',
     );
+  }
+
+  @override
+  Future<String> uploadPremiumAudio({
+    required String episodeId,
+    required PickedMedia file,
+    void Function(double progress)? onProgress,
+  }) async {
+    onProgress?.call(1);
+    return 'media/private/audioEpisodeAssets/$episodeId/file.wav';
   }
 
   @override

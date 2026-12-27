@@ -17,6 +17,13 @@ import {
   SUPPORTED_GEMINI_MODELS,
 } from './gemini.js';
 import { buildStreamResponse, resolveEpisodeAccess } from './media.js';
+import {
+  deleteMedia,
+  listMedia,
+  serveMedia,
+  storePremiumAudio,
+  uploadMedia,
+} from './media_store.js';
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_HISTORY_MESSAGES = 12;
@@ -75,8 +82,11 @@ function fail(error) {
   if (error instanceof AiError) {
     return json({ error: { code: error.message.split(':')[0], kind: error.kind, message: error.message } }, error.status);
   }
+  if (error && typeof error.status === 'number' && typeof error.code === 'string') {
+    return json({ error: { code: error.code, kind: 'media', message: error.message } }, error.status);
+  }
   return json(
-    { error: { code: 'AI_INTERNAL', kind: 'unknown', message: 'The AI service failed unexpectedly.' } },
+    { error: { code: 'AI_INTERNAL', kind: 'unknown', message: 'The service failed unexpectedly.' } },
     500,
   );
 }
@@ -251,6 +261,31 @@ async function requireAdmin(env, request) {
   }
   if (!user.emailVerified || user.email.trim().toLowerCase() !== configured) {
     throw new AiError('forbidden', 'AI_ADMIN_FORBIDDEN: This account cannot manage AI settings.', 403);
+  }
+  return user;
+}
+
+// Media uploads are restricted to accounts that the Firestore admin directory
+// marks as an active super admin or content admin. The configured owner email
+// remains a fallback so the console can never be locked out of its own media.
+async function requireMediaAdmin(env, request) {
+  const user = await verifyIdToken(env, request);
+  let allowed = false;
+  try {
+    const document = await getDocument(env, `adminUsers/${user.uid}`);
+    const roles = Array.isArray(document?.data?.roles) ? document.data.roles : [];
+    allowed =
+      document?.data?.active === true &&
+      (roles.includes('superAdmin') || roles.includes('contentAdmin'));
+  } catch {
+    allowed = false;
+  }
+  if (!allowed) {
+    const configured = (env.RELAXMET_ADMIN_EMAIL || '').trim().toLowerCase();
+    allowed = Boolean(configured) && user.email.trim().toLowerCase() === configured;
+  }
+  if (!allowed) {
+    throw new AiError('forbidden', 'MEDIA_ADMIN_FORBIDDEN: This account cannot manage media.', 403);
   }
   return user;
 }
@@ -922,6 +957,38 @@ export default {
         }
         case 'GET /v1/audio/stream':
           return await buildStreamResponse(env, url);
+        // ---------------------------------------------------- Content Studio media
+        case 'POST /v1/media/upload': {
+          const user = await requireMediaAdmin(env, request);
+          return json(await uploadMedia(env, request, user, url));
+        }
+        case 'POST /v1/media/premium-audio': {
+          const user = await requireMediaAdmin(env, request);
+          const episodeId = (url.searchParams.get('episodeId') || '').trim();
+          if (!/^[A-Za-z0-9_-]{1,140}$/.test(episodeId)) {
+            throw new AiError('invalidRequest', 'A valid episodeId is required.', 400);
+          }
+          const result = await storePremiumAudio(env, request, user, url, {
+            async readAssetKey() {
+              const existing = await getDocument(env, `audioEpisodeAssets/${episodeId}`).catch(() => null);
+              return typeof existing?.data?.assetKey === 'string' ? existing.data.assetKey : '';
+            },
+            async commit(data) {
+              await patchDocument(env, `audioEpisodeAssets/${episodeId}`, data);
+            },
+          });
+          return json(result);
+        }
+        case 'POST /v1/media/delete': {
+          await requireMediaAdmin(env, request);
+          return json(await deleteMedia(env, request));
+        }
+        case 'POST /v1/media/list': {
+          await requireMediaAdmin(env, request);
+          return json(await listMedia(env, request));
+        }
+        case 'GET /v1/media/file':
+          return await serveMedia(env, request, url);
         case 'POST /v1/ai/admin/dashboard':
           await requireAdmin(env, request);
           return json(await adminDashboard(env));

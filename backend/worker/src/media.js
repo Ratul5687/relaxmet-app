@@ -1,5 +1,6 @@
 import { accessToken, documentRoot, getDocument } from './firestore.js';
 import { AiError } from './gemini.js';
+import { readStoredObject } from './media_store.js';
 
 const MAX_TOKEN_TTL_SECONDS = 300;
 const DEFAULT_TOKEN_TTL_SECONDS = 300;
@@ -210,14 +211,15 @@ export async function buildStreamResponse(env, requestUrl) {
 
   await consumeNonce(env, String(payload.n || ''), String(payload.sub || ''), String(payload.ep || ''));
 
-  const bytes = await env.MEDIA.get(assetKey, 'arrayBuffer');
-  if (!bytes) throw new MediaError('unavailable', 'The audio file is unavailable.', 503);
+  const stored = await readStoredObject(env, assetKey);
+  if (!stored) throw new MediaError('unavailable', 'The audio file is unavailable.', 503);
+  const bytes = stored.bytes;
 
   return new Response(bytes, {
     status: 200,
     headers: {
       ...CORS,
-      'content-type': 'audio/wav',
+      'content-type': stored.contentType,
       'content-length': String(bytes.byteLength),
       'cache-control': 'private, no-store',
       'content-disposition': 'inline',

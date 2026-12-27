@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +15,7 @@ import 'doctor_portal.dart';
 import 'firebase_config.dart';
 import 'login_screen.dart';
 import 'media_service.dart';
+import 'worker_media.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +40,12 @@ Future<void> main() async {
       authGateway = await FirebaseAdminAuthGateway.create(firestore: firestore);
       repository = FirebaseAdminRepository(firestore);
       bookingRepository = FirebaseBookingRepository(firestore);
-      mediaUploader = FirebaseMediaUploader(FirebaseStorage.instance);
+      // Content Studio media is stored in the Cloudflare Worker because the
+      // Firebase project has no Cloud Storage bucket (Spark plan).
+      mediaUploader = WorkerMediaUploader(
+        baseUrl: WorkerMediaUploader.defaultBaseUrl,
+        idTokenProvider: currentFirebaseIdToken,
+      );
       aiAdminRepository = AiWorkerRepository();
     } catch (error) {
       initializationError =

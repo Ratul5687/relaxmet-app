@@ -1,5 +1,4 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import 'content_schema.dart';
@@ -32,9 +31,19 @@ abstract interface class MediaUploader {
     required String documentId,
     required MediaKind kind,
     required PickedMedia file,
+    void Function(double progress)? onProgress,
   });
 
   Future<void> delete(UploadedMedia upload);
+}
+
+/// Uploads premium audio without ever handing a public URL to the browser.
+abstract interface class PremiumAudioUploader {
+  Future<String> uploadPremiumAudio({
+    required String episodeId,
+    required PickedMedia file,
+    void Function(double progress)? onProgress,
+  });
 }
 
 class FilePickerMediaPicker implements MediaPicker {
@@ -60,62 +69,6 @@ class FilePickerMediaPicker implements MediaPicker {
   }
 }
 
-class FirebaseMediaUploader implements MediaUploader {
-  FirebaseMediaUploader(this._storage);
-
-  final FirebaseStorage _storage;
-
-  @override
-  Future<UploadedMedia> upload({
-    required String collection,
-    required String documentId,
-    required MediaKind kind,
-    required PickedMedia file,
-  }) async {
-    MediaValidation.validate(kind, file);
-    if (!MediaValidation.allowedPublicCollections.contains(collection)) {
-      throw const MediaValidationException(
-        'This uploader accepts only approved public content, never credentials or private files.',
-      );
-    }
-    if (documentId.isEmpty || documentId.contains('/')) {
-      throw const MediaValidationException('A valid document ID is required.');
-    }
-
-    final safeName = MediaValidation.safeFileName(file.name);
-    final uniqueName = '${DateTime.now().microsecondsSinceEpoch}_$safeName';
-    final path = 'public-content/$collection/$documentId/$uniqueName';
-    final reference = _storage.ref(path);
-    try {
-      await reference.putData(
-        file.bytes,
-        SettableMetadata(
-          contentType: MediaValidation.contentType(kind, file.name),
-        ),
-      );
-      final url = await reference.getDownloadURL();
-      final uri = Uri.tryParse(url);
-      if (uri == null || !uri.hasAuthority || uri.scheme != 'https') {
-        throw const MediaValidationException(
-          'Storage did not return a valid HTTPS download URL.',
-        );
-      }
-      return UploadedMedia(downloadUrl: url, path: path);
-    } catch (_) {
-      try {
-        await reference.delete();
-      } catch (_) {
-        // Compensation is best effort; preserve the original upload failure.
-      }
-      rethrow;
-    }
-  }
-
-  @override
-  Future<void> delete(UploadedMedia upload) =>
-      _storage.ref(upload.path).delete();
-}
-
 class MediaValidationException implements Exception {
   const MediaValidationException(this.message);
 
@@ -129,6 +82,9 @@ abstract final class MediaValidation {
   static const allowedPublicCollections = <String>{
     'professionals',
     'audioContent',
+    'audioEpisodes',
+    'audioSeries',
+    'audioPlaylists',
     'banners',
     'articles',
     'resources',
