@@ -517,6 +517,7 @@ void main() {
         RemoteCollections.wellnessActivities,
         RemoteCollections.banners,
         RemoteCollections.appSettings,
+        RemoteCollections.medicines,
       ])
         repo.emit(collection, []);
       await tester.pump();
