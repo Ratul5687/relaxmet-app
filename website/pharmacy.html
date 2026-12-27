@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ফার্মেসি — RelaxMet</title>
+  <meta name="description" content="RelaxMet ফার্মেসি — অ্যাডমিন প্যানেলের আসল ঔষধ তালিকা, দাম, ক্যাটাগরি, সার্চ, কার্ট ও অর্ডার ট্র্যাকিং।">
+  <meta name="theme-color" content="#060b14">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RelaxMet">
+  <meta property="og:title" content="ফার্মেসি — RelaxMet">
+  <meta property="og:description" content="RelaxMet ফার্মেসি — আসল ঔষধ তালিকা, দাম, ক্যাটাগরি, সার্চ ও কার্ট।">
+  <meta property="og:url" content="https://relaxmet.web.app/pharmacy">
+  <meta property="og:locale" content="bn_BD">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:image" content="https://relaxmet.web.app/assets/brand/relaxmet-social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://relaxmet.web.app/pharmacy">
+  <link rel="icon" href="/assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/brand/relaxmet-icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/pharmacy.css">
+</head>
+<body data-page="pharmacy">
+  <div id="site-header"></div>
+  <main id="main">
+    <div id="content">
+      <section class="ph-hero">
+        <div class="ph-container ph-hero-inner">
+          <div class="ph-hero-copy">
+            <span class="ph-kicker">RelaxMet Pharmacy</span>
+            <h1>সুস্থ থাকুন,<br>সুস্থ থাকুন</h1>
+            <p class="ph-hero-line">RelaxMet Pharmacy — Always With You</p>
+            <p class="ph-hero-note">অ্যাডমিন প্যানেলে প্রকাশিত আসল ঔষধ, আসল দাম। কোনো ডেমো পণ্য নেই।</p>
+            <div class="ph-hero-actions">
+              <a class="ph-btn ph-btn-green" href="#ph-catalogue">কিনুন</a>
+              <span class="ph-live" id="ph-live-status">তালিকা লোড হচ্ছে…</span>
+            </div>
+            <div class="ph-hero-stats">
+              <div><strong id="ph-stat-count">—</strong><span>ঔষধ</span></div>
+              <div><strong id="ph-stat-categories">—</strong><span>ক্যাটাগরি</span></div>
+              <div><strong>৳</strong><span>আসল দাম</span></div>
+            </div>
+          </div>
+          <div class="ph-hero-art" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="120" height="120" role="presentation">
+              <rect x="18" y="40" width="84" height="46" rx="14" fill="#2f6bff" opacity="0.9"></rect>
+              <rect x="18" y="40" width="42" height="46" rx="14" fill="#22c55e"></rect>
+              <path d="M78 30h14a10 10 0 0 1 10 10v10H78z" fill="#ffffff" opacity="0.25"></path>
+              <circle cx="94" cy="88" r="14" fill="#22c55e"></circle>
+              <path d="M88 88l4 4 8-9" stroke="#04170c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="ph-tools">
+        <div class="ph-container">
+          <div class="ph-toolbar">
+            <label class="ph-search">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 1-4.6 13.4l-3.2 3.2a1 1 0 1 1-1.4-1.4l3.2-3.2A7.5 7.5 0 0 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" fill="currentColor"></path></svg>
+              <input id="ph-search" type="search" autocomplete="off" placeholder="ঔষধের নাম বা জেনেরিক খুঁজুন…" aria-label="ঔষধ খুঁজুন">
+            </label>
+            <a class="ph-btn ph-btn-ghost ph-cart-link" href="#ph-cart-panel">
+              কার্ট <span class="ph-badge" id="ph-cart-count">০</span>
+            </a>
+          </div>
+          <div class="ph-chips" id="ph-category-chips" role="group" aria-label="ঔষধের ক্যাটাগরি"></div>
+        </div>
+      </section>
+
+      <section class="ph-container ph-layout" id="ph-catalogue">
+        <div class="ph-main">
+          <div class="ph-section-head">
+            <h2>সব ঔষধ</h2>
+            <span class="ph-count" id="ph-result-count">—</span>
+          </div>
+          <div class="ph-grid" id="ph-grid" aria-live="polite"></div>
+          <div class="ph-empty" id="ph-empty" hidden>
+            <h3>কোনো ঔষধ পাওয়া যায়নি</h3>
+            <p>অন্য নাম লিখে দেখুন বা ক্যাটাগরি ফিল্টার বদলান।</p>
+          </div>
+        </div>
+
+        <aside class="ph-cart" id="ph-cart-panel" aria-label="আমার কার্ট">
+          <div class="ph-cart-head">
+            <h2>আমার কার্ট</h2>
+            <span class="ph-count" id="ph-cart-items-count">০টি</span>
+          </div>
+          <div id="ph-cart-items"></div>
+          <div class="ph-summary" id="ph-cart-summary"></div>
+          <button class="ph-btn ph-btn-green ph-wide" id="ph-checkout-btn" type="button" disabled>চেকআউটে যান</button>
+          <p class="ph-fineprint">পেমেন্ট এই সাইটে নেওয়া হয় না। অর্ডার শুধু আপনার ব্রাউজারে সংরক্ষিত হয়।</p>
+        </aside>
+      </section>
+
+      <section class="ph-container ph-orders-section" id="ph-orders">
+        <div class="ph-section-head">
+          <h2>অর্ডার ইতিহাস</h2>
+          <button class="ph-link-btn" id="ph-clear-orders" type="button" hidden>ইতিহাস মুছুন</button>
+        </div>
+        <div id="ph-orders-list"></div>
+      </section>
+
+      <section class="ph-container ph-note">
+        <h2>এই ফার্মেসি সম্পর্কে</h2>
+        <p>এখানে দেখানো প্রতিটি ঔষধ, দাম, ক্যাটাগরি ও প্রেসক্রিপশন তথ্য RelaxMet অ্যাডমিন প্যানেল থেকে সরাসরি আসে। কোনো নকল পণ্য, নকল দাম বা নকল রেটিং নেই। কোনো ডোজ বা চিকিৎসা পরামর্শ এখানে দেওয়া হয় না; সন্দেহ হলে চিকিৎসকের পরামর্শ নিন।</p>
+      </section>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+
+  <a class="ph-cart-fab" href="#ph-cart-panel" id="ph-cart-fab">
+    <span>কার্ট</span><span class="ph-badge" id="ph-cart-fab-count">০</span>
+  </a>
+
+  <dialog class="ph-modal" id="ph-detail-modal" aria-labelledby="ph-detail-title"></dialog>
+  <dialog class="ph-modal" id="ph-checkout-modal" aria-labelledby="ph-checkout-title"></dialog>
+  <dialog class="ph-modal" id="ph-tracking-modal" aria-labelledby="ph-tracking-title"></dialog>
+
+  <script type="module" src="/assets/js/pharmacy.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ const NAV = [
   ['inspiration', '/inspiration.html', 'navInspiration'],
   ['knowledge', '/knowledge.html', 'navKnowledge'],
   ['doctors', '/doctors.html', 'navDoctors'],
+  ['pharmacy', '/pharmacy.html', 'navPharmacy'],
   ['resources', '/resources.html', 'navResources'],
   ['media', '/media.html', 'navMedia'],
   ['about', '/about.html', 'navAbout'],
@@ -40,7 +41,7 @@ export function renderLayout(active) {
         <div><a class="brand" href="/" style="color:#fff"><img class="brand-mark" src="/assets/brand/relaxmet-mark.png" alt="" width="40" height="40"><span>RelaxMet</span></a>
           <p style="margin-top:14px;max-width:38ch">${lang === 'bn' ? 'বাংলাদেশের মানুষের জন্য অনুপ্রেরণা, ব্যক্তিগত বিকাশ, শেখার সামগ্রী ও ফ্রি ডিজিটাল রিসোর্সের একটা নির্ভরযোগ্য ঠিকানা।' : 'A trusted Bengali-first destination for inspiration, personal growth, learning material and free digital resources.'}</p></div>
         <div><h3>${lang === 'bn' ? 'কনটেন্ট' : 'Content'}</h3>
-          <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/doctors.html">${t('navDoctors')}</a><a href="/media.html">${t('navMedia')}</a></div>
+          <a href="/inspiration.html">${t('navInspiration')}</a><a href="/knowledge.html">${t('navKnowledge')}</a><a href="/doctors.html">${t('navDoctors')}</a><a href="/pharmacy.html">${t('navPharmacy')}</a><a href="/media.html">${t('navMedia')}</a></div>
         <div><h3>${lang === 'bn' ? 'রিসোর্স' : 'Resources'}</h3>
           <a href="/resources.html">${t('navResources')}</a><a href="/search.html">${t('search')}</a><a href="/contact.html">${lang === 'bn' ? 'যোগাযোগ' : 'Contact'}</a></div>
         <div><h3>${lang === 'bn' ? 'প্ল্যাটফর্ম' : 'Platform'}</h3>
