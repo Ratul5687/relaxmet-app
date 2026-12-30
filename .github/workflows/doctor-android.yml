@@ -76,6 +76,32 @@ jobs:
           fi
           echo "Firebase client configuration is present."
 
+      # A release must be signed with the stable RelaxMet Doctor key, otherwise
+      # each CI run would produce a different certificate and Android would
+      # refuse to install the update over the previous version.
+      - name: Configure release signing
+        env:
+          DOCTOR_KEYSTORE_BASE64: ${{ secrets.DOCTOR_KEYSTORE_BASE64 }}
+          DOCTOR_KEYSTORE_PASSWORD: ${{ secrets.DOCTOR_KEYSTORE_PASSWORD }}
+          DOCTOR_KEY_ALIAS: ${{ secrets.DOCTOR_KEY_ALIAS }}
+          DOCTOR_KEY_PASSWORD: ${{ secrets.DOCTOR_KEY_PASSWORD }}
+        run: |
+          for name in DOCTOR_KEYSTORE_BASE64 DOCTOR_KEYSTORE_PASSWORD DOCTOR_KEY_ALIAS DOCTOR_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret $name. A debug-signed APK cannot replace an installed release."
+              exit 1
+            fi
+          done
+          echo "$DOCTOR_KEYSTORE_BASE64" | base64 -d > android/app/doctor-release.p12
+          cat > android/key.properties <<EOF
+          storeFile=doctor-release.p12
+          storePassword=$DOCTOR_KEYSTORE_PASSWORD
+          keyAlias=$DOCTOR_KEY_ALIAS
+          keyPassword=$DOCTOR_KEY_PASSWORD
+          storeType=PKCS12
+          EOF
+          echo "Release signing key configured."
+
       - name: Build release APK
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_ANDROID_API_KEY }}
@@ -99,6 +125,11 @@ jobs:
         run: |
           ls -lh build/app/outputs/flutter-apk/
           sha256sum build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Show signing certificate
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
