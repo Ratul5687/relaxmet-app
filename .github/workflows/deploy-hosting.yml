@@ -130,6 +130,12 @@ jobs:
           SEED_PATH: ${{ github.workspace }}/scripts/doctor-release-seed.json
         run: node "$GITHUB_WORKSPACE/scripts/seed_doctor_release.mjs"
 
+      - name: Verify the live Doctor APK download
+        if: hashFiles('scripts/doctor-release-seed.json') != ''
+        env:
+          SEED_PATH: ${{ github.workspace }}/scripts/doctor-release-seed.json
+        run: node "$GITHUB_WORKSPACE/scripts/verify_doctor_download.mjs"
+
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/firebase-sa.json"
