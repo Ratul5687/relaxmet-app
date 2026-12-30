@@ -9,7 +9,8 @@
   "minSdk": 23,
   "notesBn": "প্রথম প্রকাশ: ডাক্তার নিবন্ধন, BMDC সনদ জমা ও যাচাইয়ের অবস্থা, প্রোফেশনাল প্রোফাইল ব্যবস্থাপনা।",
   "notesEn": "First release: doctor registration, BMDC credential submission and verification status, professional profile management.",
-  "published": false,
+  "published": true,
   "releaseDate": "2026-12-30T00:00:00.000Z"
 }
+
 
