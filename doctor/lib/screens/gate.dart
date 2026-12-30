@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
-import 'auth_screen.dart';
+import '../services/push_service.dart';
 import 'error_screen.dart';
 import 'home_shell.dart';
 import 'registration_screen.dart';
 import 'splash_screen.dart';
 import 'status_screen.dart';
+import 'welcome_screen.dart';
 
 /// Decides which screen the doctor sees from the auth session and the state of
 /// their own `professionals` document.
@@ -22,6 +23,14 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   final DoctorAuth _auth = DoctorAuth();
+  final DoctorRepository _repository = DoctorRepository();
+  String? _syncedUserId;
+
+  void _syncPushToken(String userId) {
+    if (_syncedUserId == userId) return;
+    _syncedUserId = userId;
+    PushService.syncToken(userId: userId, repository: _repository);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,29 +46,36 @@ class _AuthGateState extends State<AuthGate> {
           return const SplashScreen(message: 'সেশন যাচাই করা হচ্ছে…');
         }
         final user = snapshot.data;
-        if (user == null) return const AuthScreen();
-        return DoctorProfileGate(userId: user.uid);
+        if (user == null) {
+          _syncedUserId = null;
+          return const WelcomeScreen();
+        }
+        _syncPushToken(user.uid);
+        return DoctorProfileGate(userId: user.uid, repository: _repository);
       },
     );
   }
 }
 
 class DoctorProfileGate extends StatefulWidget {
-  const DoctorProfileGate({super.key, required this.userId});
+  const DoctorProfileGate({
+    super.key,
+    required this.userId,
+    required this.repository,
+  });
 
   final String userId;
+  final DoctorRepository repository;
 
   @override
   State<DoctorProfileGate> createState() => _DoctorProfileGateState();
 }
 
 class _DoctorProfileGateState extends State<DoctorProfileGate> {
-  final DoctorRepository _repository = DoctorRepository();
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DoctorProfile?>(
-      stream: _repository.watchProfile(widget.userId),
+      stream: widget.repository.watchProfile(widget.userId),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return ErrorScreen(
@@ -73,13 +89,13 @@ class _DoctorProfileGateState extends State<DoctorProfileGate> {
         if (profile == null) {
           return RegistrationScreen(
             userId: widget.userId,
-            repository: _repository,
+            repository: widget.repository,
           );
         }
         if (profile.isVerified) {
-          return HomeShell(profile: profile, repository: _repository);
+          return HomeShell(profile: profile, repository: widget.repository);
         }
-        return StatusScreen(profile: profile, repository: _repository);
+        return StatusScreen(profile: profile, repository: widget.repository);
       },
     );
   }

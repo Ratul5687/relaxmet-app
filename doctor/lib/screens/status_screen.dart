@@ -1,20 +1,18 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/bn_format.dart';
 import '../models/doctor_credential.dart';
 import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
 import '../theme.dart';
-import '../widgets/section_card.dart';
-import 'profile_screen.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/doctor_logo.dart';
 
-/// Application status while the doctor is not verified yet. It shows whether
-/// the profile and the BMDC evidence reached the backend and lets the doctor
-/// fix them without waiting for support.
-class StatusScreen extends StatelessWidget {
+/// Shown while the admin team reviews a registration, and when a submission was
+/// rejected. A doctor can resubmit the BMDC evidence without losing the profile.
+class StatusScreen extends StatefulWidget {
   const StatusScreen({
     super.key,
     required this.profile,
@@ -24,488 +22,347 @@ class StatusScreen extends StatelessWidget {
   final DoctorProfile profile;
   final DoctorRepository repository;
 
-  Color get _statusColor =>
-      profile.isRejected ? DoctorPalette.danger : DoctorPalette.warning;
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('আবেদনের অবস্থা'),
-        actions: [
-          IconButton(
-            tooltip: 'লগআউট',
-            onPressed: () => DoctorAuth().signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      StatusPill(
-                        label: DoctorProfile.verificationLabelBn(
-                          profile.verificationStatus,
-                        ),
-                        color: _statusColor,
-                        icon: profile.isRejected
-                            ? Icons.error_outline
-                            : Icons.hourglass_top,
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        profile.isRejected
-                            ? 'আপনার আবেদনটি যাচাইয়ে উত্তীর্ণ হয়নি'
-                            : 'আপনার আবেদন অ্যাডমিনের যাচাইয়ে আছে',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: DoctorPalette.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        profile.isRejected
-                            ? 'নিচের তথ্য হালনাগাদ করে আবার যাচাইয়ের জন্য অ্যাডমিনের সাথে যোগাযোগ করুন। '
-                                  'প্রোফাইল বা কাগজপত্র অসম্পূর্ণ থাকলে সেটি সম্পূর্ণ করুন।'
-                            : 'অ্যাডমিন আপনার পেশাগত তথ্য ও BMDC কাগজপত্র যাচাই করছেন। '
-                                  'যাচাই সম্পন্ন হলে প্রোফাইলটি রোগীদের কাছে দেখা যাবে এবং অ্যাপের সব ফিচার চালু হবে।',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: DoctorPalette.muted,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'জমা দেওয়া পেশাগত তথ্য',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: DoctorPalette.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _SummaryRow(label: 'নাম', value: profile.nameBn),
-                      _SummaryRow(label: 'বিশেষত্ব', value: profile.specialtyBn),
-                      if (profile.hospitalBn.isNotEmpty)
-                        _SummaryRow(label: 'কর্মস্থল', value: profile.hospitalBn),
-                      _SummaryRow(
-                        label: 'অভিজ্ঞতা',
-                        value: '${profile.experienceYears} বছর',
-                      ),
-                      _SummaryRow(
-                        label: 'কনসালটেশন ফি',
-                        value: '${profile.consultationFeeTaka} টাকা',
-                      ),
-                      _SummaryRow(
-                        label: 'মাধ্যম',
-                        value: profile.consultationMethods
-                            .map(
-                              (method) =>
-                                  method == 'online' ? 'অনলাইন' : 'সরাসরি',
-                            )
-                            .join(', '),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ProfileScreen(
-                              profile: profile,
-                              repository: repository,
-                            ),
-                          ),
-                        ),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('প্রোফাইল সম্পাদনা'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                StreamBuilder<DoctorCredential?>(
-                  stream: repository.watchCredential(profile.userId),
-                  builder: (context, snapshot) {
-                    final credential = snapshot.data;
-                    final error = snapshot.hasError;
-                    final loading =
-                        snapshot.connectionState == ConnectionState.waiting;
-                    return SectionCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'BMDC কাগজপত্র',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: DoctorPalette.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          if (loading)
-                            const LinearProgressIndicator(
-                              minHeight: 3,
-                              color: DoctorPalette.teal,
-                            )
-                          else if (error)
-                            const InlineMessage(
-                              message:
-                                  'কাগজপত্রের অবস্থা পড়া যায়নি। নিচের বোতাম থেকে আবার পাঠানোর চেষ্টা করুন।',
-                            )
-                          else if (credential == null || !credential.hasDocument)
-                            const InlineMessage(
-                              message:
-                                  'BMDC কাগজপত্র এখনো সংরক্ষিত হয়নি। যাচাইয়ের জন্য এটি পাঠানো জরুরি।',
-                            )
-                          else ...[
-                            _SummaryRow(
-                              label: 'রেজিস্ট্রেশন নম্বর',
-                              value: credential.bmdcNumber,
-                            ),
-                            if (credential.fullNameOnCertificate.isNotEmpty)
-                              _SummaryRow(
-                                label: 'সার্টিফিকেটের নাম',
-                                value: credential.fullNameOnCertificate,
-                              ),
-                            if (credential.documentName.isNotEmpty)
-                              _SummaryRow(
-                                label: 'ফাইল',
-                                value: credential.documentName,
-                              ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.check_circle,
-                                  size: 16,
-                                  color: DoctorPalette.teal,
-                                ),
-                                const SizedBox(width: 6),
-                                const Expanded(
-                                  child: Text(
-                                    'যাচাইকারী অ্যাডমিনের কাছে সংরক্ষিত',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: DoctorPalette.teal,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: () => showDialog<bool>(
-                              context: context,
-                              builder: (_) => _BmdcDialog(
-                                userId: profile.userId,
-                                repository: repository,
-                                initial: credential,
-                              ),
-                            ),
-                            icon: const Icon(Icons.upload_file_outlined, size: 18),
-                            label: Text(
-                              credential == null
-                                  ? 'কাগজপত্র পাঠান'
-                                  : 'কাগজপত্র পরিবর্তন করুন',
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 14),
-                const SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'যাচাই চলাকালীন',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: DoctorPalette.ink,
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        'অ্যাপয়েন্টমেন্ট, সময়সূচি, কনটেন্ট আপলোড ও প্রেসক্রিপশন — '
-                        'এই মডিউলগুলো যাচাই সম্পন্ন হওয়ার পর চালু হয়। এখন আপনি প্রোফাইল ও '
-                        'কাগজপত্র হালনাগাদ করতে পারবেন।',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: DoctorPalette.muted,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  State<StatusScreen> createState() => _StatusScreenState();
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 118,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: DoctorPalette.muted,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: const TextStyle(
-                fontSize: 13,
-                color: DoctorPalette.ink,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Re-submits the BMDC number and certificate without leaving the app.
-class _BmdcDialog extends StatefulWidget {
-  const _BmdcDialog({
-    required this.userId,
-    required this.repository,
-    this.initial,
-  });
-
-  final String userId;
-  final DoctorRepository repository;
-  final DoctorCredential? initial;
-
-  @override
-  State<_BmdcDialog> createState() => _BmdcDialogState();
-}
-
-class _BmdcDialogState extends State<_BmdcDialog> {
-  late final TextEditingController _number;
-  late final TextEditingController _name;
-
-  String _fileName = '';
-  String _mimeType = '';
-  Uint8List? _bytes;
+class _StatusScreenState extends State<StatusScreen> {
   bool _busy = false;
-  String? _error;
+  String? _message;
 
-  @override
-  void initState() {
-    super.initState();
-    _number = TextEditingController(text: widget.initial?.bmdcNumber ?? '');
-    _name = TextEditingController(
-      text: widget.initial?.fullNameOnCertificate ?? '',
-    );
-  }
+  bool get _rejected => widget.profile.isRejected;
 
-  @override
-  void dispose() {
-    _number.dispose();
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pick() async {
+  Future<void> _resubmit() async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
         withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
+      final file = result?.files.single;
+      if (file == null) {
+        setState(() => _busy = false);
+        return;
+      }
       final bytes = file.bytes;
-      final extension = (file.extension ?? '').toLowerCase();
-      final mime = switch (extension) {
-        'pdf' => 'application/pdf',
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'png' => 'image/png',
-        _ => '',
-      };
-      if (bytes == null || mime.isEmpty) {
-        setState(() => _error = 'ফাইলটি পড়া যায়নি। আবার চেষ্টা করুন।');
+      if (bytes == null || bytes.isEmpty) {
+        setState(() {
+          _busy = false;
+          _message = 'ফাইলটি পড়া যায়নি। আবার চেষ্টা করুন।';
+        });
         return;
       }
       if (bytes.length > DoctorCredential.maxDocumentBytes) {
-        setState(() => _error = 'ফাইলের আকার সর্বোচ্চ ৪০০ KB হতে পারবে।');
-        return;
-      }
-      setState(() {
-        _fileName = file.name;
-        _mimeType = mime;
-        _bytes = bytes;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = 'ফাইল নির্বাচন করা যায়নি: $error');
-    }
-  }
-
-  Future<void> _submit() async {
-    final bmdc = _number.text.trim();
-    if (!RegExp(r'^[0-9A-Za-z/-]{4,40}$').hasMatch(bmdc)) {
-      setState(() => _error = 'BMDC রেজিস্ট্রেশন নম্বর সঠিকভাবে লিখুন।');
-      return;
-    }
-    if (_bytes == null && (widget.initial?.hasDocument != true)) {
-      setState(() => _error = 'কাগজপত্রের ছবি বা PDF সংযুক্ত করুন।');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final credential = _bytes == null
-          ? DoctorCredential(
-              userId: widget.userId,
-              bmdcNumber: bmdc,
-              fullNameOnCertificate: _name.text.trim(),
-              bmdcCouncil: widget.initial?.bmdcCouncil ??
-                  DoctorCredential.defaultCouncil,
-              documentName: widget.initial?.documentName ?? '',
-              documentType: widget.initial?.documentType ?? '',
-              documentData: widget.initial?.documentData ?? '',
-              documentSizeBytes: widget.initial?.documentSizeBytes ?? 0,
-            )
-          : DoctorCredential.withDocument(
-              userId: widget.userId,
-              bmdcNumber: bmdc,
-              fullNameOnCertificate: _name.text.trim(),
-              fileName: _fileName,
-              mimeType: _mimeType,
-              bytes: _bytes!,
-            );
-      if (credential == null) {
         setState(() {
           _busy = false;
-          _error = 'ফাইলটি গ্রহণ করা যায়নি। অন্য ফাইল দিয়ে চেষ্টা করুন।';
+          _message = 'ফাইলটি অনেক বড়। সর্বোচ্চ ৩৯০ KB অনুমোদিত।';
+        });
+        return;
+      }
+      final extension = (file.extension ?? '').toLowerCase();
+      final mime = switch (extension) {
+        'pdf' => 'application/pdf',
+        'png' => 'image/png',
+        _ => 'image/jpeg',
+      };
+      final existing = await _firstCredential();
+      final credential = DoctorCredential.withDocument(
+        userId: widget.profile.userId,
+        bmdcNumber: existing?.bmdcNumber ?? '',
+        fullNameOnCertificate:
+            existing?.fullNameOnCertificate ?? widget.profile.nameBn,
+        fileName: file.name,
+        mimeType: mime,
+        bytes: bytes,
+      );
+      if (credential == null || credential.bmdcNumber.isEmpty) {
+        setState(() {
+          _busy = false;
+          _message =
+              'আগের BMDC নম্বরটি পাওয়া যায়নি। অ্যাডমিন সহায়তা নিন।';
         });
         return;
       }
       await widget.repository.submitCredential(credential);
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      setState(() {
+        _busy = false;
+        _message = 'নতুন সনদ জমা হয়েছে। যাচাই দল শীঘ্রই পর্যালোচনা করবে।';
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = dataErrorMessage(error);
+        _message = dataErrorMessage(error);
       });
     }
   }
 
+  Future<DoctorCredential?> _firstCredential() {
+    return widget.repository
+        .watchCredential(widget.profile.userId)
+        .first
+        .catchError((_) => null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('BMDC কাগজপত্র'),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FieldLabel('রেজিস্ট্রেশন নম্বর'),
-              TextField(
-                controller: _number,
-                enabled: !_busy,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(hintText: 'যেমন: A-12345'),
+    final profile = widget.profile;
+    return Scaffold(
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            GradientHeader(
+              radius: 28,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const DoctorLogoMark(size: 22),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'RelaxMet Doctor',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => DoctorAuth().signOut(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 30),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'লগআউট',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  TagPill(
+                    label: _rejected ? 'আবেদন গ্রহণ করা হয়নি' : 'যাচাই চলছে',
+                    tone: _rejected ? PillTone.danger : PillTone.pending,
+                    icon: _rejected
+                        ? Icons.error_outline
+                        : Icons.hourglass_top_rounded,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _rejected ? 'আরেকবার চেষ্টা করা যাবে' : 'আপনার আবেদন পর্যালোচনায় আছে',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _rejected
+                        ? 'অ্যাডমিন টিম আপনার জমা দেওয়া তথ্য গ্রহণ করেনি। নিচে নতুন '
+                              'সনদ জমা দিয়ে আবার আবেদন করতে পারেন।'
+                        : 'RelaxMet যাচাই দল আপনার BMDC তথ্য যাচাই করছে। '
+                              'অনুমোদনের পরই রোগীরা আপনাকে বুক করতে পারবেন।',
+                    style: const TextStyle(
+                      color: Color(0xFFC6D8E6),
+                      fontSize: 12.5,
+                      height: 1.55,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              const FieldLabel('সার্টিফিকেটে থাকা নাম', optional: true),
-              TextField(
-                controller: _name,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'পূর্ণ নাম'),
+            ),
+            PageBody(
+              maxWidth: 560,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const InitialsAvatar(name: profile.nameBn, size: 46),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profile.nameBn,
+                                    style: DoctorText.subtitle.copyWith(
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    profile.specialtyBn.isEmpty
+                                        ? 'বিশেষত্ব দেওয়া হয়নি'
+                                        : profile.specialtyBn,
+                                    style: DoctorText.caption,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TagPill(
+                              label: DoctorProfile.verificationLabelBn(
+                                profile.verificationStatus,
+                              ),
+                              tone: _rejected
+                                  ? PillTone.danger
+                                  : PillTone.pending,
+                              dense: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(),
+                        const SizedBox(height: 10),
+                        const _CheckRow(
+                          label: 'অ্যাকাউন্ট তৈরি',
+                          done: true,
+                        ),
+                        const _CheckRow(
+                          label: 'পেশাগত তথ্য সংরক্ষিত',
+                          done: true,
+                        ),
+                        _CheckRow(
+                          label: 'BMDC সনদ জমা',
+                          done: true,
+                          note: 'অ্যাডমিন শুধু দেখতে পারেন',
+                        ),
+                        _CheckRow(
+                          label: 'অ্যাডমিন অনুমোদন',
+                          done: false,
+                          note: _rejected ? 'পুনরায় আবেদন প্রয়োজন' : 'সাধারণত ২৪–৪৮ ঘণ্টা',
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_message != null) ...[
+                    const SizedBox(height: 12),
+                    InlineError(message: _message!),
+                  ],
+                  const SizedBox(height: 16),
+                  PrimaryButton(
+                    label: 'BMDC সনদ আবার জমা দিন',
+                    icon: Icons.upload_file_outlined,
+                    loading: _busy,
+                    onPressed: _busy ? null : _resubmit,
+                  ),
+                  const SizedBox(height: 10),
+                  SoftButton(
+                    label: 'সহায়তা নিন',
+                    icon: Icons.support_agent_outlined,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text(
+                          'যাচাই সংক্রান্ত সহায়তা',
+                          style: TextStyle(fontSize: 16),
+                        ),
+                        content: const Text(
+                          'আবেদন ৪৮ ঘণ্টার বেশি সময় ধরে অপেক্ষমাণ থাকলে '
+                          'support@relaxmet.com এ আপনার ইমেইল, BMDC নম্বর ও '
+                          'জমার তারিখ লিখে পাঠান। টিম সরাসরি উত্তর দেবে।',
+                          style: TextStyle(fontSize: 12.5, height: 1.55),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('বুঝেছি'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: Text(
+                      'আবেদন জমা: ${profile.nameBn.isEmpty ? '—' : 'সংরক্ষিত'} • '
+                      'Firebase অ্যাকাউন্ট সক্রিয়',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: DoctorPalette.muted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _pick,
-                icon: const Icon(Icons.attach_file, size: 18),
-                label: Text(
-                  _fileName.isEmpty ? 'ফাইল সংযুক্ত করুন' : _fileName,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'PDF, JPG বা PNG — সর্বোচ্চ ৪০০ KB',
-                style: TextStyle(fontSize: 11.5, color: DoctorPalette.muted),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                InlineMessage(message: _error!),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('বাতিল'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text('পাঠান'),
-        ),
-      ],
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.label,
+    required this.done,
+    this.note,
+  });
+
+  final String label;
+  final bool done;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: done ? DoctorPalette.green : const Color(0xFFF1F4F2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              done ? Icons.check_rounded : Icons.more_horiz_rounded,
+              size: 14,
+              color: done ? Colors.white : DoctorPalette.muted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13, color: DoctorPalette.ink),
+            ),
+          ),
+          if (note != null)
+            Text(
+              note!,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: done ? DoctorPalette.muted : DoctorPalette.gold,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

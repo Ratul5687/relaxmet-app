@@ -82,6 +82,61 @@ service cloud.firestore {
         && doctorProfile(doctorId).get('active', true) != false;
     }
 
+    // --- RelaxMet Doctor consultation helpers ---------------------------------
+    function appointmentDoc(appointmentId) {
+      return get(/databases/$(database)/documents/appointments/$(appointmentId)).data;
+    }
+
+    function isAppointmentParty(appointmentId) {
+      return signedIn()
+        && appointmentId is string
+        && exists(/databases/$(database)/documents/appointments/$(appointmentId))
+        && (appointmentDoc(appointmentId).userId == request.auth.uid
+          || appointmentDoc(appointmentId).doctorUserId == request.auth.uid);
+    }
+
+    function isDoctorAccount() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/professionals/$(request.auth.uid));
+    }
+
+    function validDoctorDevice() {
+      return request.resource.data.userId == request.auth.uid
+        && request.resource.data.tokens is list
+        && request.resource.data.tokens.size() <= 10;
+    }
+
+    function validConsultationThread(appointmentId) {
+      let data = request.resource.data;
+      return data.appointmentId == appointmentId
+        && data.userId == appointmentDoc(appointmentId).userId
+        && data.doctorUserId == appointmentDoc(appointmentId).doctorUserId
+        && data.lastMessage is string
+        && data.lastMessage.size() <= 4000
+        && data.createdAt == request.time;
+    }
+
+    function validPrescriptionRecord() {
+      let data = request.resource.data;
+      return data.doctorUserId == request.auth.uid
+        && data.appointmentId is string
+        && data.userId is string
+        && data.userId == appointmentDoc(data.appointmentId).userId
+        && appointmentDoc(data.appointmentId).doctorUserId == request.auth.uid
+        && data.patientName is string
+        && data.patientName.size() <= 120
+        && data.doctorName is string
+        && data.doctorName.size() <= 120
+        && data.diagnosis is string
+        && data.diagnosis.size() <= 1000
+        && data.advice is string
+        && data.advice.size() <= 2000
+        && data.medicines is list
+        && data.medicines.size() <= 30
+        && data.status == 'active'
+        && data.createdAt == request.time;
+    }
+
     function createsOwnedDocument() {
       return signedIn() && request.resource.data.userId == request.auth.uid;
     }
@@ -781,8 +836,9 @@ service cloud.firestore {
     function doctorTransition(previous, next) {
       return next == previous
         || (previous in ['ADMIN_APPROVED', 'DOCTOR_NOTIFIED', 'TIME_PENDING']
-          && next in ['TIME_PENDING', 'TIME_CONFIRMED'])
-        || (previous == 'TIME_CONFIRMED' && next in ['TIME_PENDING', 'CANCELLED']);
+          && next in ['TIME_PENDING', 'TIME_CONFIRMED', 'CANCELLED'])
+        || (previous == 'TIME_CONFIRMED'
+          && next in ['TIME_PENDING', 'CANCELLED', 'COMPLETED']);
     }
 
     function patientCancellable(previous) {
@@ -1374,6 +1430,74 @@ service cloud.firestore {
         && bindsTargetMutation()
         && request.resource.data.details is map
         && request.resource.data.details.keys().size() <= 30
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- RelaxMet Doctor app collections -------------------------------------
+
+    // FCM registration tokens. Only the owning doctor can write their device
+    // document; the Cloudflare Worker reads it with a service account.
+    match /doctorDevices/{userId} {
+      allow read: if isSuperAdmin();
+      allow create, update: if isOwner(userId) && validDoctorDevice();
+      allow delete: if isOwner(userId);
+    }
+
+    // One consultation thread per appointment, plus its messages.
+    match /consultationThreads/{appointmentId} {
+      allow read: if isAppointmentParty(appointmentId);
+      allow create: if isAppointmentParty(appointmentId)
+        && validConsultationThread(appointmentId);
+      allow update: if isAppointmentParty(appointmentId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly([
+               'lastMessage', 'lastSenderId', 'doctorUnread', 'patientUnread',
+               'updatedAt', 'patientName', 'doctorName'
+             ]);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAppointmentParty(appointmentId);
+        allow create: if isAppointmentParty(appointmentId)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderRole in ['doctor', 'patient']
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 4000
+          && (
+            !('attachmentData' in request.resource.data)
+            || (
+              request.resource.data.attachmentData is string
+              && request.resource.data.attachmentData.size() <= 400000
+            )
+          )
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Prescriptions written by the treating doctor.
+    match /doctorPrescriptions/{prescriptionId} {
+      allow read: if signedIn()
+        && (
+          resource.data.doctorUserId == request.auth.uid
+          || resource.data.userId == request.auth.uid
+          || isAnyAdmin()
+        );
+      allow create: if signedIn() && validPrescriptionRecord();
+      allow update, delete: if false;
+    }
+
+    // Verified-doctor community. Announcements (channel "patients") are written
+    // by the admin panel only.
+    match /communityMessages/{messageId} {
+      allow read: if signedIn()
+        && (resource.data.channel == 'patients' || isDoctorAccount() || isAnyAdmin());
+      allow create: if isDoctorAccount()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.channel == 'doctors'
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }

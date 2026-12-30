@@ -2,15 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../theme.dart';
+import '../widgets/app_widgets.dart';
 import '../widgets/doctor_logo.dart';
-import '../widgets/section_card.dart';
 
 enum AuthMode { signIn, register }
 
-/// Single entry screen: sign in, or create the account that the registration
-/// wizard then completes. Both paths use the shared Firebase project.
+/// Email + password authentication against the shared RelaxMet Firebase project.
+///
+/// Registration here only creates the Firebase Auth account; the profile and the
+/// BMDC evidence are collected by the wizard that follows, and the admin panel
+/// still has to approve the doctor.
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.initialMode = AuthMode.signIn,
+    this.showPortalIntro = true,
+  });
+
+  final AuthMode initialMode;
+  final bool showPortalIntro;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -23,10 +33,23 @@ class _AuthScreenState extends State<AuthScreen> {
   final _confirm = TextEditingController();
   final _auth = DoctorAuth();
 
-  AuthMode _mode = AuthMode.signIn;
+  late AuthMode _mode = widget.initialMode;
   bool _busy = false;
   bool _obscure = true;
+  bool _remember = true;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRemembered();
+  }
+
+  Future<void> _loadRemembered() async {
+    final saved = await RememberStore.readEmail();
+    if (!mounted || saved == null || saved.isEmpty) return;
+    setState(() => _email.text = saved);
+  }
 
   @override
   void dispose() {
@@ -53,20 +76,32 @@ class _AuthScreenState extends State<AuthScreen> {
           displayName: '',
         );
       }
-      // On success the auth gate replaces this screen, so nothing else to do.
+      await RememberStore.saveEmail(_remember ? _email.text.trim() : '');
     } catch (error) {
       if (!mounted) return;
-      // An existing account must never dead-end on "already exists": switch to
-      // the sign-in form with the address already filled in.
-      final alreadyRegistered =
-          _mode == AuthMode.register && isEmailAlreadyInUse(error);
+      // An existing account must never dead-end on "already exists": sign the
+      // doctor in with the password they just typed, or switch to the sign-in
+      // form with the address already filled in.
+      if (_mode == AuthMode.register && isEmailAlreadyInUse(error)) {
+        try {
+          await _auth.signIn(email: _email.text, password: _password.text);
+          await RememberStore.saveEmail(_email.text.trim());
+          return;
+        } catch (_) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _mode = AuthMode.signIn;
+            _error =
+                'এই ইমেইলে আগেই অ্যাকাউন্ট তৈরি হয়েছে। এখন সঠিক পাসওয়ার্ড দিয়ে '
+                'লগইন করুন। পাসওয়ার্ড মনে না থাকলে "পাসওয়ার্ড ভুলে গেছেন?" চাপুন।';
+          });
+          return;
+        }
+      }
       setState(() {
         _busy = false;
-        if (alreadyRegistered) _mode = AuthMode.signIn;
-        _error = alreadyRegistered
-            ? 'এই ইমেইলে আগেই অ্যাকাউন্ট তৈরি হয়েছে। এখন পাসওয়ার্ড দিয়ে লগইন করুন। '
-                  'পাসওয়ার্ড মনে না থাকলে "পাসওয়ার্ড ভুলে গেছেন?" চাপুন।'
-            : authErrorMessage(error);
+        _error = authErrorMessage(error);
       });
     }
   }
@@ -84,9 +119,7 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await _auth.sendPasswordReset(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।')),
-      );
+      showAppSnack(context, 'পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।');
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(error));
@@ -116,176 +149,356 @@ class _AuthScreenState extends State<AuthScreen> {
     return null;
   }
 
+  String? _validateConfirm(String? value) {
+    if (value != _password.text) return 'দুইটি পাসওয়ার্ড মিলছে না';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isRegister = _mode == AuthMode.register;
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 28, 22, 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 470),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(child: DoctorLogoStacked(width: 236)),
-                    const SizedBox(height: 6),
-                    const Center(
-                      child: Text(
-                        'ডাক্তারদের জন্য আলাদা অ্যাপ',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: DoctorPalette.muted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-                    SegmentedButton<AuthMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: AuthMode.signIn,
-                          label: Text('লগইন'),
-                          icon: Icon(Icons.login, size: 18),
-                        ),
-                        ButtonSegment(
-                          value: AuthMode.register,
-                          label: Text('নতুন অ্যাকাউন্ট'),
-                          icon: Icon(Icons.person_add_alt, size: 18),
-                        ),
-                      ],
-                      selected: {_mode},
-                      showSelectedIcon: false,
-                      onSelectionChanged: _busy
-                          ? null
-                          : (selection) => setState(() {
-                              _mode = selection.first;
-                              _error = null;
-                            }),
-                      style: SegmentedButton.styleFrom(
-                        selectedBackgroundColor: DoctorPalette.teal,
-                        selectedForegroundColor: Colors.white,
-                        side: const BorderSide(color: DoctorPalette.line),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    if (isRegister) ...[
-                      const Text(
-                        'অ্যাকাউন্ট তৈরি করার পর প্রফেশনাল তথ্য ও BMDC কাগজপত্র দিতে হবে। '
-                        'অ্যাডমিন যাচাই করার পর প্রোফাইলটি রোগীদের কাছে দৃশ্যমান হবে।',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: DoctorPalette.muted,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _email,
-                      enabled: !_busy,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'ইমেইল',
-                        hintText: 'doctor@example.com',
-                        prefixIcon: Icon(Icons.alternate_email, size: 20),
-                      ),
-                      validator: _validateEmail,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _password,
-                      enabled: !_busy,
-                      obscureText: _obscure,
-                      autofillHints: [
-                        isRegister
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
-                      ],
-                      textInputAction: isRegister
-                          ? TextInputAction.next
-                          : TextInputAction.done,
-                      onFieldSubmitted: (_) {
-                        if (!isRegister) _submit();
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'পাসওয়ার্ড',
-                        prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                        suffixIcon: IconButton(
-                          tooltip: _obscure ? 'দেখুন' : 'লুকান',
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                          icon: Icon(
-                            _obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 20,
+        child: SingleChildScrollView(
+          child: PageBody(
+            maxWidth: 480,
+            padding: const EdgeInsets.fromLTRB(22, 6, 22, 28),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (Navigator.of(context).canPop())
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
                           ),
                         ),
-                      ),
-                      validator: _validatePassword,
+                      const Spacer(),
+                      const DoctorWordmark(fontSize: 15),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  const Center(child: DoctorLogoMark(size: 58)),
+                  const SizedBox(height: 18),
+                  Text(
+                    isRegister ? 'অ্যাকাউন্ট তৈরি করুন' : 'স্বাগতম ফিরে',
+                    style: DoctorText.display.copyWith(fontSize: 23),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isRegister
+                        ? 'ইমেইল ও পাসওয়ার্ড দিয়ে শুরু করুন — এরপর পেশাগত তথ্য ও '
+                              'BMDC সনদ দিয়ে আবেদন সম্পন্ন হবে।'
+                        : 'আপনার যাচাইকৃত ডাক্তার অ্যাকাউন্টে লগইন করুন।',
+                    style: DoctorText.caption.copyWith(fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 20),
+                  _ModeToggle(
+                    mode: _mode,
+                    onChanged: _busy
+                        ? null
+                        : (mode) => setState(() {
+                            _mode = mode;
+                            _error = null;
+                            _formKey.currentState?.reset();
+                          }),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'ইমেইল ঠিকানা',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: DoctorPalette.ink,
                     ),
-                    if (isRegister) ...[
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _confirm,
-                        enabled: !_busy,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'পাসওয়ার্ড আবার লিখুন',
-                          prefixIcon: Icon(Icons.lock_reset, size: 20),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email],
+                    validator: _validateEmail,
+                    decoration: const InputDecoration(
+                      hintText: 'doctor@example.com',
+                      prefixIcon: Icon(Icons.mail_outline, size: 19),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'পাসওয়ার্ড',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: DoctorPalette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    textInputAction: isRegister
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    autofillHints: const [AutofillHints.password],
+                    validator: _validatePassword,
+                    onFieldSubmitted: (_) {
+                      if (!isRegister) _submit();
+                    },
+                    decoration: InputDecoration(
+                      hintText: '••••••••',
+                      prefixIcon: const Icon(Icons.lock_outline, size: 19),
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            setState(() => _obscure = !_obscure),
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 19,
                         ),
-                        validator: (value) {
-                          if ((value ?? '') != _password.text) {
-                            return 'পাসওয়ার্ড দুটি মিলছে না';
-                          }
-                          return null;
-                        },
                       ),
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      InlineMessage(message: _error!),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(isRegister ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন করুন'),
                     ),
-                    if (!isRegister)
-                      TextButton(
-                        onPressed: _busy ? null : _resetPassword,
-                        child: const Text('পাসওয়ার্ড ভুলে গেছেন?'),
-                      ),
-                    const SizedBox(height: 8),
+                  ),
+                  if (isRegister) ...[
+                    const SizedBox(height: 14),
                     const Text(
-                      'এই অ্যাপটি শুধু ডাক্তারদের জন্য। রোগীদের জন্য RelaxMet অ্যাপ ব্যবহার করুন।',
-                      textAlign: TextAlign.center,
+                      'পাসওয়ার্ড নিশ্চিত করুন',
                       style: TextStyle(
-                        fontSize: 11.5,
-                        color: DoctorPalette.muted,
-                        height: 1.4,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: DoctorPalette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _confirm,
+                      obscureText: _obscure,
+                      textInputAction: TextInputAction.done,
+                      validator: _validateConfirm,
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: const InputDecoration(
+                        hintText: '••••••••',
+                        prefixIcon: Icon(Icons.lock_reset_outlined, size: 19),
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: Checkbox(
+                          value: _remember,
+                          activeColor: DoctorPalette.teal,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          onChanged: (value) =>
+                              setState(() => _remember = value ?? true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'আমাকে মনে রাখুন',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: DoctorPalette.ink,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _busy ? null : _resetPassword,
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 30),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'পাসওয়ার্ড ভুলে গেছেন?',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    InlineError(message: _error!),
+                  ],
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: isRegister ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন করুন',
+                    loading: _busy,
+                    onPressed: _submit,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          isRegister ? 'আগেই অ্যাকাউন্ট আছে?' : 'নতুন ডাক্তার?',
+                          style: DoctorText.caption,
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SoftButton(
+                    label: isRegister ? 'লগইনে ফিরে যান' : 'রেজিস্ট্রেশন শুরু করুন',
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _mode = isRegister
+                                ? AuthMode.signIn
+                                : AuthMode.register;
+                            _error = null;
+                          }),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 14,
+                        color: DoctorPalette.muted,
+                      ),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'আপনার তথ্য শুধুমাত্র RelaxMet যাচাই দল দেখতে পান। '
+                          'কোনো ডাক্তার স্বয়ংক্রিয়ভাবে যাচাই হয় না।',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: DoctorPalette.muted,
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ModeToggle extends StatelessWidget {
+  const _ModeToggle({required this.mode, required this.onChanged});
+
+  final AuthMode mode;
+  final ValueChanged<AuthMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF1EF),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          _segment('লগইন', AuthMode.signIn),
+          _segment('রেজিস্টার', AuthMode.register),
+        ],
+      ),
+    );
+  }
+
+  Widget _segment(String label, AuthMode value) {
+    final selected = mode == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onChanged == null ? null : () => onChanged!(value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x0F0B2545),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? DoctorPalette.navy : DoctorPalette.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class InlineError extends StatelessWidget {
+  const InlineError({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: DoctorPalette.dangerSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: DoctorPalette.danger.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline,
+            size: 16,
+            color: DoctorPalette.danger,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: DoctorPalette.danger,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

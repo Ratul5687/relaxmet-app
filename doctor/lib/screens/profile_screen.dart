@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/bn_format.dart';
+import '../models/appointment.dart';
 import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
 import '../theme.dart';
+import '../widgets/app_widgets.dart';
 import '../widgets/doctor_logo.dart';
-import '../widgets/section_card.dart';
+import 'settings_screen.dart';
 
-/// Full-page profile editor used from the pending/rejected status screen.
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({
+/// Profile tab: how the doctor appears, verification state, editable
+/// professional details and the public preview patients see.
+class MyProfileScreen extends StatelessWidget {
+  const MyProfileScreen({
     super.key,
     required this.profile,
     required this.repository,
@@ -20,84 +24,328 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('প্রোফাইল')),
-      body: SafeArea(
-        child: ProfileEditor(profile: profile, repository: repository),
+    return StreamBuilder<List<DoctorAppointment>>(
+      stream: repository.watchAppointments(profile.userId),
+      builder: (context, snapshot) {
+        final appointments = snapshot.data ?? const <DoctorAppointment>[];
+        final completed = appointments.where((item) => item.isCompleted).length;
+        final patients = appointments
+            .where((item) => !item.isCancelled)
+            .map((item) => item.patientUserId)
+            .toSet()
+            .length;
+        return ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            GradientHeader(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 26),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        'প্রোফাইল',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SettingsScreen(
+                              profile: profile,
+                              repository: repository,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.settings_outlined,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  InitialsAvatar(
+                    name: profile.nameBn,
+                    size: 72,
+                    background: Colors.white.withValues(alpha: 0.14),
+                    foreground: DoctorPalette.mintBright,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    profile.nameBn,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    profile.specialtyBn.isEmpty
+                        ? 'বিশেষত্ব যোগ করুন'
+                        : profile.specialtyBn,
+                    style: const TextStyle(
+                      color: Color(0xFFBCD2E2),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TagPill(
+                    label: DoctorProfile.verificationLabelBn(
+                      profile.verificationStatus,
+                    ),
+                    tone: profile.isVerified
+                        ? PillTone.success
+                        : profile.isRejected
+                        ? PillTone.danger
+                        : PillTone.pending,
+                    icon: profile.isVerified
+                        ? Icons.verified_rounded
+                        : Icons.hourglass_top_rounded,
+                  ),
+                ],
+              ),
+            ),
+            PageBody(
+              maxWidth: 640,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MiniStat(
+                          label: 'রোগী',
+                          value: bnDigits(patients),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _MiniStat(
+                          label: 'সম্পন্ন',
+                          value: bnDigits(completed),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _MiniStat(
+                          label: 'অভিজ্ঞতা',
+                          value: '${bnDigits(profile.experienceYears)} বছর',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const SectionHeading(title: 'পেশাগত তথ্য'),
+                  AppCard(
+                    child: Column(
+                      children: [
+                        InfoRow(
+                          icon: Icons.workspace_premium_outlined,
+                          label: 'যোগ্যতা',
+                          value: profile.qualificationsBn,
+                        ),
+                        const Divider(),
+                        InfoRow(
+                          icon: Icons.local_hospital_outlined,
+                          label: 'হাসপাতাল / চেম্বার',
+                          value: profile.hospitalBn,
+                        ),
+                        const Divider(),
+                        InfoRow(
+                          icon: Icons.payments_outlined,
+                          label: 'কনসালটেশন ফি',
+                          value: profile.consultationFeeCents == 0
+                              ? 'নির্ধারিত হয়নি'
+                              : formatTaka(profile.consultationFeeCents),
+                        ),
+                        const Divider(),
+                        InfoRow(
+                          icon: Icons.translate_rounded,
+                          label: 'পরামর্শের ভাষা',
+                          value: profile.languages.join(', '),
+                        ),
+                        const Divider(),
+                        InfoRow(
+                          icon: profile.consultationMethods.contains('online')
+                              ? Icons.videocam_outlined
+                              : Icons.local_hospital_outlined,
+                          label: 'কনসালটেশনের ধরন',
+                          value: profile.consultationMethods
+                              .map(
+                                (method) => method == 'online'
+                                    ? 'অনলাইন'
+                                    : 'সরাসরি',
+                              )
+                              .join(' • '),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const SectionHeading(title: 'পরিচিতি'),
+                  AppCard(
+                    child: Text(
+                      profile.bioBn.isEmpty
+                          ? 'এখনো পরিচিতি লেখা হয়নি। সংক্ষিপ্ত পরিচিতি যোগ করলে রোগীরা '
+                                'আপনাকে আরও ভালোভাবে জানতে পারেন।'
+                          : profile.bioBn,
+                      style: DoctorText.body.copyWith(
+                        fontSize: 12.5,
+                        color: profile.bioBn.isEmpty
+                            ? DoctorPalette.muted
+                            : DoctorPalette.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: 'প্রোফাইল সম্পাদনা করুন',
+                    icon: Icons.edit_outlined,
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => _EditProfileSheet(
+                        profile: profile,
+                        repository: repository,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SoftButton(
+                    label: 'রোগীদের যা দেখা যায়',
+                    icon: Icons.visibility_outlined,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PublicDoctorProfileScreen(
+                          profile: profile,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const DoctorLogoMark(size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          'RelaxMet Doctor • '
+                          '${profile.isPublic ? 'প্রোফাইল প্রকাশিত' : 'প্রকাশের অপেক্ষায়'}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: DoctorPalette.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: DoctorPalette.navy,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10.5, color: DoctorPalette.muted),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Editable profile form. Only the fields a doctor may change are written;
-/// verification fields stay under admin control in the security rules.
-class ProfileEditor extends StatefulWidget {
-  const ProfileEditor({
-    super.key,
-    required this.profile,
-    required this.repository,
-  });
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({required this.profile, required this.repository});
 
   final DoctorProfile profile;
   final DoctorRepository repository;
 
   @override
-  State<ProfileEditor> createState() => _ProfileEditorState();
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
 }
 
-class _ProfileEditorState extends State<ProfileEditor> {
-  late final TextEditingController _nameBn;
-  late final TextEditingController _nameEn;
-  late final TextEditingController _specialtyBn;
-  late final TextEditingController _specialtyEn;
-  late final TextEditingController _subSpecialtyBn;
-  late final TextEditingController _qualifications;
-  late final TextEditingController _hospitalBn;
-  late final TextEditingController _experience;
-  late final TextEditingController _feeTaka;
-  late final TextEditingController _bioBn;
-
-  late Set<String> _methods;
-  late Set<String> _languages;
-  late int _duration;
-  late String _status;
-
-  bool _busy = false;
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final _nameBn = TextEditingController(text: widget.profile.nameBn);
+  late final _specialty = TextEditingController(
+    text: widget.profile.specialtyBn,
+  );
+  late final _subSpecialty = TextEditingController(
+    text: widget.profile.subSpecialtyBn,
+  );
+  late final _qualifications = TextEditingController(
+    text: widget.profile.qualificationsBn,
+  );
+  late final _hospital = TextEditingController(text: widget.profile.hospitalBn);
+  late final _experience = TextEditingController(
+    text: widget.profile.experienceYears.toString(),
+  );
+  late final _fee = TextEditingController(
+    text: (widget.profile.consultationFeeCents ~/ 100).toString(),
+  );
+  late final _bio = TextEditingController(text: widget.profile.bioBn);
+  late final _language = TextEditingController(
+    text: widget.profile.languages.join(', '),
+  );
+  bool _online = true;
+  bool _inPerson = false;
+  bool _saving = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    final profile = widget.profile;
-    _nameBn = TextEditingController(text: profile.nameBn);
-    _nameEn = TextEditingController(text: profile.nameEn);
-    _specialtyBn = TextEditingController(text: profile.specialtyBn);
-    _specialtyEn = TextEditingController(text: profile.specialtyEn);
-    _subSpecialtyBn = TextEditingController(text: profile.subSpecialtyBn);
-    _qualifications = TextEditingController(text: profile.qualificationsBn);
-    _hospitalBn = TextEditingController(text: profile.hospitalBn);
-    _experience = TextEditingController(text: '${profile.experienceYears}');
-    _feeTaka = TextEditingController(text: '${profile.consultationFeeTaka}');
-    _bioBn = TextEditingController(text: profile.bioBn);
-    _methods = profile.consultationMethods.toSet();
-    _languages = profile.languages.toSet();
-    _duration = profile.consultationDurationMinutes;
-    _status = profile.onlineStatus;
+    _online = widget.profile.consultationMethods.contains('online');
+    _inPerson = widget.profile.consultationMethods.contains('inPerson');
   }
 
   @override
   void dispose() {
     for (final controller in [
       _nameBn,
-      _nameEn,
-      _specialtyBn,
-      _specialtyEn,
-      _subSpecialtyBn,
+      _specialty,
+      _subSpecialty,
       _qualifications,
-      _hospitalBn,
+      _hospital,
       _experience,
-      _feeTaka,
-      _bioBn,
+      _fee,
+      _bio,
+      _language,
     ]) {
       controller.dispose();
     }
@@ -105,60 +353,45 @@ class _ProfileEditorState extends State<ProfileEditor> {
   }
 
   Future<void> _save() async {
-    final nameBn = _nameBn.text.trim();
-    final specialtyBn = _specialtyBn.text.trim();
-    final fee = int.tryParse(_feeTaka.text.trim());
-    final experience = int.tryParse(_experience.text.trim()) ?? 0;
-
-    if (nameBn.isEmpty || specialtyBn.isEmpty) {
-      setState(() => _error = 'নাম ও বিশেষত্ব পূরণ করা আবশ্যক।');
+    if (_nameBn.text.trim().length < 3 || _specialty.text.trim().isEmpty) {
+      setState(() => _error = 'নাম ও বিশেষত্ব অবশ্যই দিতে হবে।');
       return;
     }
-    if (fee == null || fee < 0 || fee > 1000000) {
-      setState(() => _error = 'কনসালটেশন ফি সঠিকভাবে লিখুন (টাকায়)।');
-      return;
-    }
-    if (experience < 0 || experience > 80) {
-      setState(() => _error = 'অভিজ্ঞতা ০ থেকে ৮০ বছরের মধ্যে লিখুন।');
-      return;
-    }
-    if (_methods.isEmpty) {
-      setState(() => _error = 'কমপক্ষে একটি কনসালটেশন মাধ্যম নির্বাচন করুন।');
-      return;
-    }
-
-    final updated = widget.profile.copyWith(
-      nameBn: nameBn,
-      nameEn: _nameEn.text.trim(),
-      specialtyBn: specialtyBn,
-      specialtyEn: _specialtyEn.text.trim(),
-      subSpecialtyBn: _subSpecialtyBn.text.trim(),
-      qualificationsBn: _qualifications.text.trim(),
-      hospitalBn: _hospitalBn.text.trim(),
-      experienceYears: experience,
-      consultationFeeCents: fee * 100,
-      consultationMethods: _methods.toList(),
-      languages: _languages.toList(),
-      bioBn: _bioBn.text.trim(),
-      consultationDurationMinutes: _duration,
-      onlineStatus: _status,
-    );
-
+    final fee = int.tryParse(_fee.text.trim()) ?? 0;
     setState(() {
-      _busy = true;
+      _saving = true;
       _error = null;
     });
     try {
-      await widget.repository.saveProfile(updated);
+      final methods = <String>[
+        if (_online) 'online',
+        if (_inPerson) 'inPerson',
+      ];
+      await widget.repository.saveProfile(
+        widget.profile.copyWith(
+          nameBn: _nameBn.text.trim(),
+          specialtyBn: _specialty.text.trim(),
+          subSpecialtyBn: _subSpecialty.text.trim(),
+          qualificationsBn: _qualifications.text.trim(),
+          hospitalBn: _hospital.text.trim(),
+          experienceYears: int.tryParse(_experience.text.trim()) ?? 0,
+          consultationFeeCents: fee * 100,
+          bioBn: _bio.text.trim(),
+          languages: _language.text
+              .split(',')
+              .map((item) => item.trim())
+              .where((item) => item.isNotEmpty)
+              .toList(),
+          consultationMethods: methods.isEmpty ? const ['online'] : methods,
+        ),
+      );
       if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('প্রোফাইল সংরক্ষণ হয়েছে।')));
+      showAppSnack(context, 'প্রোফাইল আপডেট হয়েছে');
+      Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _busy = false;
+        _saving = false;
         _error = dataErrorMessage(error);
       });
     }
@@ -166,299 +399,231 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.9,
+        maxChildSize: 0.95,
+        builder: (context, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
-            SectionCard(
-              child: Row(
-                children: [
-                  const DoctorLogoMark(size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.profile.nameBn,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: DoctorPalette.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.profile.specialtyBn,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: DoctorPalette.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  StatusPill(
-                    label: DoctorProfile.verificationLabelBn(
-                      widget.profile.verificationStatus,
-                    ),
-                    color: widget.profile.isVerified
-                        ? DoctorPalette.teal
-                        : DoctorPalette.warning,
-                    icon: widget.profile.isVerified
-                        ? Icons.verified_outlined
-                        : Icons.hourglass_top,
-                  ),
-                ],
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: DoctorPalette.line,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'প্রোফাইল সম্পাদনা',
+              style: DoctorText.title.copyWith(fontSize: 18),
             ),
             const SizedBox(height: 14),
-            SectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'পরিচিতি',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: DoctorPalette.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('ডাক্তারের নাম'),
-                  TextField(
-                    controller: _nameBn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Name in English', optional: true),
-                  TextField(
-                    controller: _nameEn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('বিশেষত্ব'),
-                  TextField(
-                    controller: _specialtyBn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Specialty in English', optional: true),
-                  TextField(
-                    controller: _specialtyEn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('উপ-বিশেষত্ব', optional: true),
-                  TextField(
-                    controller: _subSpecialtyBn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('শিক্ষাগত যোগ্যতা', optional: true),
-                  TextField(
-                    controller: _qualifications,
-                    enabled: !_busy,
-                    maxLines: 2,
-                    decoration: const InputDecoration(),
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('কর্মস্থল / হাসপাতাল', optional: true),
-                  TextField(
-                    controller: _hospitalBn,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(),
-                  ),
-                ],
-              ),
+            _field('নাম', _nameBn),
+            _field('বিশেষত্ব', _specialty),
+            _field('সাব-স্পেশালিটি', _subSpecialty, optional: true),
+            _field('যোগ্যতা', _qualifications, optional: true),
+            _field('হাসপাতাল / চেম্বার', _hospital, optional: true),
+            Row(
+              children: [
+                Expanded(child: _field('অভিজ্ঞতা (বছর)', _experience)),
+                const SizedBox(width: 10),
+                Expanded(child: _field('ফি (টাকা)', _fee)),
+              ],
             ),
-            const SizedBox(height: 14),
-            SectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'চেম্বার ও পরামর্শ',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: DoctorPalette.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const FieldLabel('অভিজ্ঞতা (বছর)'),
-                            TextField(
-                              controller: _experience,
-                              enabled: !_busy,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const FieldLabel('ফি (টাকা)'),
-                            TextField(
-                              controller: _feeTaka,
-                              enabled: !_busy,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const FieldLabel('কনসালটেশন মাধ্যম'),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      FilterChip(
-                        label: const Text('অনলাইন'),
-                        selected: _methods.contains('online'),
-                        onSelected: _busy
-                            ? null
-                            : (selected) => setState(() {
-                                if (selected) {
-                                  _methods.add('online');
-                                } else {
-                                  _methods.remove('online');
-                                }
-                              }),
-                      ),
-                      FilterChip(
-                        label: const Text('সরাসরি (চেম্বার)'),
-                        selected: _methods.contains('inPerson'),
-                        onSelected: _busy
-                            ? null
-                            : (selected) => setState(() {
-                                if (selected) {
-                                  _methods.add('inPerson');
-                                } else {
-                                  _methods.remove('inPerson');
-                                }
-                              }),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const FieldLabel('পরামর্শের ভাষা'),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      for (final language in const ['বাংলা', 'English'])
-                        FilterChip(
-                          label: Text(language),
-                          selected: _languages.contains(language),
-                          onSelected: _busy
-                              ? null
-                              : (selected) => setState(() {
-                                  if (selected) {
-                                    _languages.add(language);
-                                  } else {
-                                    _languages.remove(language);
-                                  }
-                                }),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const FieldLabel('প্রতি সেশনের সময়'),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final minutes in const [10, 15, 20, 30, 45, 60])
-                        ChoiceChip(
-                          label: Text('$minutes মিনিট'),
-                          selected: _duration == minutes,
-                          onSelected: _busy
-                              ? null
-                              : (selected) {
-                                  if (selected) {
-                                    setState(() => _duration = minutes);
-                                  }
-                                },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const FieldLabel('এখনকার অবস্থা'),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final status in DoctorProfile.onlineStatuses)
-                        ChoiceChip(
-                          label: Text(DoctorProfile.onlineStatusLabelBn(status)),
-                          selected: _status == status,
-                          onSelected: _busy
-                              ? null
-                              : (selected) {
-                                  if (selected) {
-                                    setState(() => _status = status);
-                                  }
-                                },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const FieldLabel('সংক্ষিপ্ত পরিচিতি', optional: true),
-                  TextField(
-                    controller: _bioBn,
-                    enabled: !_busy,
-                    maxLines: 4,
-                    decoration: const InputDecoration(),
-                  ),
-                ],
+            _field('পরিচিতি', _bio, maxLines: 4),
+            _field('ভাষা (কমা দিয়ে)', _language),
+            const SizedBox(height: 4),
+            const Text(
+              'কনসালটেশনের ধরন',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: DoctorPalette.ink,
               ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              InlineMessage(message: _error!),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('সংরক্ষণ করুন'),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'যাচাইয়ের অবস্থা শুধু অ্যাডমিন পরিবর্তন করতে পারেন।',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11.5, color: DoctorPalette.muted),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilterChip(
+                  label: const Text('অনলাইন ভিডিও'),
+                  selected: _online,
+                  onSelected: (value) => setState(() => _online = value),
+                ),
+                FilterChip(
+                  label: const Text('চেম্বারে সরাসরি'),
+                  selected: _inPerson,
+                  onSelected: (value) => setState(() => _inPerson = value),
+                ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: DoctorPalette.danger,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'সংরক্ষণ করুন',
+              icon: Icons.save_outlined,
+              loading: _saving,
+              onPressed: _saving ? null : _save,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    bool optional = false,
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            optional ? '$label (ঐচ্ছিক)' : label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: DoctorPalette.ink,
+            ),
+          ),
+          const SizedBox(height: 5),
+          TextField(
+            controller: controller,
+            maxLines: maxLines,
+            decoration: const InputDecoration(isDense: true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The exact card patients see in the RelaxMet directory.
+class PublicDoctorProfileScreen extends StatelessWidget {
+  const PublicDoctorProfileScreen({super.key, required this.profile});
+
+  final DoctorProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('পাবলিক প্রোফাইল')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: DoctorPalette.brandGradient,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              children: [
+                InitialsAvatar(
+                  name: profile.nameBn,
+                  size: 64,
+                  background: Colors.white.withValues(alpha: 0.14),
+                  foreground: DoctorPalette.mintBright,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  profile.nameBn,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  profile.specialtyBn,
+                  style: const TextStyle(
+                    color: Color(0xFFBCD2E2),
+                    fontSize: 11.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TagPill(
+                  label: profile.isVerified ? 'যাচাইকৃত ডাক্তার' : 'যাচাই চলছে',
+                  tone: profile.isVerified ? PillTone.success : PillTone.pending,
+                  icon: Icons.verified_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              children: [
+                InfoRow(
+                  icon: Icons.workspace_premium_outlined,
+                  label: 'যোগ্যতা',
+                  value: profile.qualificationsBn,
+                ),
+                const Divider(),
+                InfoRow(
+                  icon: Icons.local_hospital_outlined,
+                  label: 'হাসপাতাল',
+                  value: profile.hospitalBn,
+                ),
+                const Divider(),
+                InfoRow(
+                  icon: Icons.timelapse_outlined,
+                  label: 'অভিজ্ঞতা',
+                  value: '${bnDigits(profile.experienceYears)} বছর',
+                ),
+                const Divider(),
+                InfoRow(
+                  icon: Icons.payments_outlined,
+                  label: 'ফি',
+                  value: formatTaka(profile.consultationFeeCents),
+                ),
+              ],
+            ),
+          ),
+          if (profile.bioBn.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const SectionHeading(title: 'পরিচিতি'),
+            AppCard(
+              child: Text(
+                profile.bioBn,
+                style: DoctorText.body.copyWith(fontSize: 12.5),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SoftButton(
+            label: 'বুকিং রোগী অ্যাপ থেকে হয়',
+            icon: Icons.info_outline,
+            onPressed: () => showAppSnack(
+              context,
+              'রোগীরা RelaxMet অ্যাপ থেকে আপনার খোলা স্লট বুক করতে পারেন।',
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -19,6 +19,11 @@ import {
 import { buildStreamResponse, resolveEpisodeAccess } from './media.js';
 import { serveDoctorApk, storeDoctorApk } from './doctor_app.js';
 import {
+  pushAppointmentToDoctor,
+  pushTestToUser,
+  sweepAppointmentNotifications,
+} from './push.js';
+import {
   deleteMedia,
   listMedia,
   serveMedia,
@@ -1009,6 +1014,37 @@ export default {
         case 'GET /v1/doctor-app/download':
         case 'HEAD /v1/doctor-app/download':
           return await serveDoctorApk(env, request, url);
+        // ------------------------------------------------- Appointment push (FCM)
+        case 'POST /v1/push/sweep': {
+          await requireMediaAdmin(env, request);
+          return json(await sweepAppointmentNotifications(env));
+        }
+        case 'POST /v1/push/appointment': {
+          await requireMediaAdmin(env, request);
+          const body = await request.json().catch(() => null);
+          const appointmentId =
+            typeof body?.appointmentId === 'string' ? body.appointmentId.trim() : '';
+          if (!appointmentId) {
+            return json({ error: { code: 'PUSH_BAD_REQUEST', message: 'appointmentId is required.' } }, 400);
+          }
+          return json(await pushAppointmentToDoctor(env, appointmentId));
+        }
+        case 'POST /v1/push/test': {
+          await requireMediaAdmin(env, request);
+          const body = await request.json().catch(() => null);
+          const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
+          if (!userId) {
+            return json({ error: { code: 'PUSH_BAD_REQUEST', message: 'userId is required.' } }, 400);
+          }
+          return json(
+            await pushTestToUser(
+              env,
+              userId,
+              typeof body?.title === 'string' ? body.title : 'RelaxMet Doctor',
+              typeof body?.body === 'string' ? body.body : 'পরীক্ষামূলক নোটিফিকেশন',
+            ),
+          );
+        }
         case 'POST /v1/ai/admin/dashboard':
           await requireAdmin(env, request);
           return json(await adminDashboard(env));
@@ -1022,5 +1058,15 @@ export default {
     } catch (error) {
       return fail(error);
     }
+  },
+
+  // Every two minutes: push any appointment whose state changed since the last
+  // sweep. This is the Cloud Functions replacement on the free plan.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      sweepAppointmentNotifications(env).catch((error) => {
+        console.error('appointment notification sweep failed', error?.message || error);
+      }),
+    );
   },
 };

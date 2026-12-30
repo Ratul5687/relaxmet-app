@@ -1,21 +1,24 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../l10n/bn_format.dart';
 import '../models/doctor_credential.dart';
 import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
 import '../theme.dart';
-import '../widgets/section_card.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/doctor_logo.dart';
+import 'auth_screen.dart';
 
-/// Two-step registration for a signed-in doctor who has no `professionals`
-/// document yet: professional information, then BMDC evidence and submission.
-///
-/// The records written here are exactly the ones the existing RelaxMet admin
-/// panel reviews, so verification reuses the current workflow instead of a
-/// parallel one.
+/// Four-step registration wizard: identity, professional details, BMDC
+/// evidence, review. Submitting creates the doctor's own `professionals`
+/// document and the `doctorCredentials` evidence record; verification stays
+/// with the admin panel.
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({
     super.key,
@@ -31,43 +34,40 @@ class RegistrationScreen extends StatefulWidget {
 }
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _nameBn = TextEditingController();
   final _nameEn = TextEditingController();
   final _specialtyBn = TextEditingController();
-  final _specialtyEn = TextEditingController();
   final _subSpecialtyBn = TextEditingController();
   final _qualifications = TextEditingController();
-  final _hospitalBn = TextEditingController();
+  final _hospital = TextEditingController();
   final _experience = TextEditingController();
-  final _feeTaka = TextEditingController();
-  final _bioBn = TextEditingController();
-  final _bmdcNumber = TextEditingController();
-  final _bmdcName = TextEditingController();
-
-  final Set<String> _methods = {'online'};
-  final Set<String> _languages = {'বাংলা'};
+  final _fee = TextEditingController(text: '500');
+  final _bio = TextEditingController();
+  final _bmdc = TextEditingController();
 
   int _step = 0;
-  int _duration = 20;
   bool _busy = false;
-  bool _declared = false;
-
-  String _documentName = '';
-  String _documentType = '';
-  Uint8List? _documentBytes;
-
+  bool _accepted = false;
   String? _error;
-  String? _bmdcError;
+  String _language = 'বাংলা';
+  final Set<String> _methods = {'online'};
+  DoctorCredential? _credential;
+  Uint8List? _documentBytes;
+  String _documentType = '';
+  String _documentName = '';
 
-  static const _specialtyHints = [
-    'মেডিসিন',
-    'কার্ডিওলজি',
-    'স্নায়ুরোগ',
-    'শিশু বিশেষজ্ঞ',
-    'স্ত্রীরোগ ও প্রসূতি',
-    'চর্ম ও যৌনরোগ',
-    'মানসিক রোগ',
-    'অর্থোপেডিক সার্জারি',
+  static const _stepTitles = [
+    'ব্যক্তিগত তথ্য',
+    'পেশাগত তথ্য',
+    'BMDC ও ডকুমেন্ট',
+    'পর্যালোচনা',
+  ];
+  static const _stepSubtitles = [
+    'রোগীরা এই নামেই আপনাকে দেখতে পাবেন।',
+    'আপনার বিশেষত্ব, অভিজ্ঞতা ও কনসালটেশন ফি দিন।',
+    'BMDC নিবন্ধন নম্বর ও একটি সনদ/প্রমাণপত্র সংযুক্ত করুন।',
+    'সব তথ্য একবার দেখে নিন, তারপর আবেদন জমা দিন।',
   ];
 
   @override
@@ -76,180 +76,157 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _nameBn,
       _nameEn,
       _specialtyBn,
-      _specialtyEn,
       _subSpecialtyBn,
       _qualifications,
-      _hospitalBn,
+      _hospital,
       _experience,
-      _feeTaka,
-      _bioBn,
-      _bmdcNumber,
-      _bmdcName,
+      _fee,
+      _bio,
+      _bmdc,
     ]) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  void _goToBmdcStep() {
-    final nameBn = _nameBn.text.trim();
-    final specialtyBn = _specialtyBn.text.trim();
-    final fee = int.tryParse(_feeTaka.text.trim());
-    final experience = int.tryParse(_experience.text.trim()) ?? 0;
-
-    if (nameBn.isEmpty) {
-      setState(() => _error = 'ডাক্তারের নাম (বাংলায়) লিখুন।');
-      return;
-    }
-    if (specialtyBn.isEmpty) {
-      setState(() => _error = 'বিশেষত্ব (বাংলায়) লিখুন।');
-      return;
-    }
-    if (fee == null || fee < 0 || fee > 1000000) {
-      setState(() => _error = 'কনসালটেশন ফি সঠিকভাবে লিখুন (টাকায়)।');
-      return;
-    }
-    if (experience < 0 || experience > 80) {
-      setState(() => _error = 'অভিজ্ঞতা ০ থেকে ৮০ বছরের মধ্যে লিখুন।');
-      return;
-    }
-    if (_methods.isEmpty) {
-      setState(() => _error = 'কমপক্ষে একটি কনসালটেশন মাধ্যম নির্বাচন করুন।');
-      return;
-    }
-    if (_languages.isEmpty) {
-      setState(() => _error = 'কমপক্ষে একটি ভাষা নির্বাচন করুন।');
-      return;
-    }
-    setState(() {
-      _error = null;
-      _step = 1;
-    });
-  }
-
-  DoctorProfile _buildProfile() {
-    return DoctorProfile(
-      userId: widget.userId,
-      nameBn: _nameBn.text.trim(),
-      nameEn: _nameEn.text.trim(),
-      specialtyBn: _specialtyBn.text.trim(),
-      specialtyEn: _specialtyEn.text.trim(),
-      subSpecialtyBn: _subSpecialtyBn.text.trim(),
-      qualificationsBn: _qualifications.text.trim(),
-      hospitalBn: _hospitalBn.text.trim(),
-      experienceYears: int.tryParse(_experience.text.trim()) ?? 0,
-      consultationFeeCents: (int.tryParse(_feeTaka.text.trim()) ?? 0) * 100,
-      consultationMethods: _methods.toList(),
-      languages: _languages.toList(),
-      bioBn: _bioBn.text.trim(),
-      consultationDurationMinutes: _duration,
-    );
-  }
-
   Future<void> _pickDocument() async {
+    setState(() => _error = null);
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
         withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
+      final file = result?.files.single;
+      if (file == null) return;
       final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        setState(() => _error = 'ফাইলটি পড়া যায়নি। আবার চেষ্টা করুন।');
+        return;
+      }
       final extension = (file.extension ?? '').toLowerCase();
       final mime = switch (extension) {
         'pdf' => 'application/pdf',
-        'jpg' || 'jpeg' => 'image/jpeg',
         'png' => 'image/png',
-        _ => '',
+        _ => 'image/jpeg',
       };
-      if (bytes == null || mime.isEmpty) {
-        setState(() => _bmdcError = 'ফাইলটি পড়া যায়নি। আবার চেষ্টা করুন।');
-        return;
-      }
       if (bytes.length > DoctorCredential.maxDocumentBytes) {
         setState(
-          () => _bmdcError =
-              'ফাইলের আকার সর্বোচ্চ ৪০০ KB হতে পারবে। ছবিটি ছোট করে আবার চেষ্টা করুন।',
+          () => _error =
+              'ফাইলটি অনেক বড় (${bnDigits((bytes.length / 1024).round())} KB)। '
+              'সর্বোচ্চ ${bnDigits(390)} KB অনুমোদিত।',
         );
         return;
       }
       setState(() {
-        _documentName = file.name;
-        _documentType = mime;
         _documentBytes = bytes;
-        _bmdcError = null;
+        _documentType = mime;
+        _documentName = file.name;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _bmdcError = 'ফাইল নির্বাচন করা যায়নি: $error');
+      setState(() => _error = 'ফাইল নির্বাচন করা যায়নি: $error');
     }
   }
 
-  Future<void> _submit() async {
-    final bmdc = _bmdcNumber.text.trim();
-    if (!RegExp(r'^[0-9A-Za-z/-]{4,40}$').hasMatch(bmdc)) {
-      setState(
-        () => _bmdcError = 'BMDC রেজিস্ট্রেশন নম্বর সঠিকভাবে লিখুন (যেমন: A-12345)।',
-      );
-      return;
+  bool _validateStep() {
+    final formOk = _formKey.currentState?.validate() ?? false;
+    if (!formOk) return false;
+    if (_step == 1 && _specialtyBn.text.trim().isEmpty) {
+      setState(() => _error = 'আপনার বিশেষত্ব লিখুন (যেমন: মেডিসিন বিশেষজ্ঞ)।');
+      return false;
     }
-    if (_documentBytes == null) {
-      setState(
-        () => _bmdcError = 'BMDC সার্টিফিকেট বা রেজিস্ট্রেশন কাগজের ছবি/PDF সংযুক্ত করুন।',
-      );
-      return;
+    if (_step == 2) {
+      final number = _bmdc.text.trim();
+      if (!RegExp(r'^[0-9A-Za-z/-]{4,40}$').hasMatch(number)) {
+        setState(
+          () => _error = 'BMDC নম্বরটি সঠিকভাবে লিখুন (কমপক্ষে ৪ অক্ষর/অঙ্ক)।',
+        );
+        return false;
+      }
+      if (_credential == null) {
+        setState(() => _error = 'BMDC সনদ বা প্রমাণপত্র সংযুক্ত করুন।');
+        return false;
+      }
     }
-    if (!_declared) {
-      setState(
-        () => _bmdcError = 'তথ্য সঠিক ও BMDC নিবন্ধিত — এই ঘোষণায় সম্মতি দিন।',
-      );
-      return;
-    }
+    setState(() => _error = null);
+    return true;
+  }
 
-    final messenger = ScaffoldMessenger.of(context);
+  void _next() {
+    if (!_validateStep()) return;
+    if (_step == 2) {
+      final credential = DoctorCredential.withDocument(
+        userId: widget.userId,
+        bmdcNumber: _bmdc.text,
+        fullNameOnCertificate: _nameBn.text,
+        fileName: _documentName,
+        mimeType: _documentType,
+        bytes: _documentBytes ?? Uint8List(0),
+      );
+      if (credential == null) {
+        setState(
+          () => _error =
+              'ডকুমেন্টটি গ্রহণযোগ্য নয়। PDF, JPG বা PNG (সর্বোচ্চ ৩৯০ KB) দিন।',
+        );
+        return;
+      }
+      _credential = credential;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _step = (_step + 1).clamp(0, 3));
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.of(context).maybePop();
+      return;
+    }
     setState(() {
-      _busy = true;
-      _bmdcError = null;
+      _step -= 1;
       _error = null;
     });
+  }
 
+  Future<void> _submit() async {
+    if (!_accepted) {
+      setState(() => _error = 'তথ্য সঠিক থাকলে নিচের ঘরটি টিক দিন।');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      await widget.repository.createProfile(
-        _buildProfile(),
-        email: DoctorAuth().currentUser?.email ?? '',
+      final profile = DoctorProfile(
+        userId: widget.userId,
+        nameBn: _nameBn.text.trim(),
+        nameEn: _nameEn.text.trim(),
+        specialtyBn: _specialtyBn.text.trim(),
+        specialtyEn: '',
+        subSpecialtyBn: _subSpecialtyBn.text.trim(),
+        qualificationsBn: _qualifications.text.trim(),
+        hospitalBn: _hospital.text.trim(),
+        experienceYears: int.tryParse(_experience.text.trim()) ?? 0,
+        consultationFeeCents: (int.tryParse(_fee.text.trim()) ?? 0) * 100,
+        consultationMethods: _methods.isEmpty
+            ? const ['online']
+            : _methods.toList(),
+        languages: [_language],
+        bioBn: _bio.text.trim(),
+        onlineStatus: 'offline',
+        active: true,
       );
-
-      Object? credentialError;
-      try {
-        final credential = DoctorCredential.withDocument(
-          userId: widget.userId,
-          bmdcNumber: bmdc,
-          fullNameOnCertificate: _bmdcName.text.trim(),
-          fileName: _documentName,
-          mimeType: _documentType,
-          bytes: _documentBytes!,
-        );
-        if (credential == null) {
-          credentialError = 'ফাইলটি গ্রহণ করা যায়নি।';
-        } else {
-          await widget.repository.submitCredential(credential);
-        }
-      } catch (error) {
-        credentialError = error;
+      final email = FirebaseAuth.instance.currentUser?.email ?? '';
+      await widget.repository.createProfile(profile, email: email);
+      final credential = _credential;
+      if (credential == null) {
+        throw StateError('BMDC সনদ সংযুক্ত হয়নি।');
       }
-
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            credentialError == null
-                ? 'আবেদন জমা হয়েছে। অ্যাডমিন যাচাইয়ের পর প্রোফাইল প্রকাশিত হবে।'
-                : 'প্রোফাইল জমা হয়েছে, তবে BMDC কাগজপত্র সংরক্ষণ হয়নি '
-                      '(${dataErrorMessage(credentialError)})। '
-                      'অবস্থা পর্দা থেকে আবার পাঠান।',
-          ),
-          duration: const Duration(seconds: 6),
-        ),
+      await widget.repository.submitCredential(credential);
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'আবেদন জমা হয়েছে। অ্যাডমিন যাচাই সম্পন্ন হলে আপনি অ্যাপ ব্যবহার করতে পারবেন।',
       );
     } catch (error) {
       if (!mounted) return;
@@ -263,400 +240,582 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('রেজিস্ট্রেশন'),
-        actions: [
-          IconButton(
-            tooltip: 'লগআউট',
-            onPressed: _busy ? null : () => DoctorAuth().signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                StepHeader(
-                  step: _step + 1,
-                  total: 2,
-                  title: _step == 0 ? 'প্রফেশনাল তথ্য' : 'BMDC যাচাই',
-                  subtitle: _step == 0
-                      ? 'রোগীরা এই তথ্যই দেখবেন। সঠিক ও পূর্ণ তথ্য দিন।'
-                      : 'BMDC নিবন্ধন নম্বর ও কাগজপত্র দিন। এই তথ্য শুধু যাচাইকারী অ্যাডমিন দেখবেন।',
-                ),
-                const SizedBox(height: 20),
-                if (_step == 0) _buildProfessionalStep() else _buildBmdcStep(),
-              ],
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: _busy ? null : _back,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    alignment: Alignment.centerLeft,
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                  ),
+                  const Spacer(),
+                  const DoctorWordmark(fontSize: 14),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _busy ? null : () => DoctorAuth().signOut(),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'লগআউট',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: DoctorPalette.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: PageBody(
+                  maxWidth: 520,
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 26),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _StepIndicator(step: _step),
+                        const SizedBox(height: 18),
+                        Text(
+                          _stepTitles[_step],
+                          style: DoctorText.display.copyWith(fontSize: 22),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _stepSubtitles[_step],
+                          style: DoctorText.caption.copyWith(fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 18),
+                        AppCard(
+                          padding: const EdgeInsets.all(16),
+                          child: switch (_step) {
+                            0 => _buildPersonal(),
+                            1 => _buildProfessional(),
+                            2 => _buildCredentials(),
+                            _ => _buildReview(),
+                          },
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          InlineError(message: _error!),
+                        ],
+                        const SizedBox(height: 18),
+                        if (_step < 3)
+                          PrimaryButton(
+                            label: 'পরবর্তী ধাপ',
+                            icon: Icons.arrow_forward_rounded,
+                            onPressed: _busy ? null : _next,
+                          )
+                        else
+                          PrimaryButton(
+                            label: 'আবেদন জমা দিন',
+                            icon: Icons.verified_outlined,
+                            loading: _busy,
+                            onPressed: _busy ? null : _submit,
+                          ),
+                        const SizedBox(height: 10),
+                        Center(
+                          child: Text(
+                            'ধাপ ${bnDigits(_step + 1)} / ${bnDigits(4)} • '
+                            'অ্যাডমিন অনুমোদনের আগে কোনো তথ্য প্রকাশিত হয় না',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: DoctorPalette.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildProfessionalStep() {
+  Widget _buildPersonal() {
+    final email = FirebaseAuth.instance.currentUser?.email ?? '';
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const _FieldLabel('পুরো নাম (বাংলায়)'),
+        TextFormField(
+          controller: _nameBn,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            hintText: 'ডা. রফিকুল ইসলাম',
+            prefixIcon: Icon(Icons.person_outline, size: 19),
+          ),
+          validator: (value) {
+            if ((value ?? '').trim().length < 3) {
+              return 'কমপক্ষে ৩ অক্ষরের নাম লিখুন';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('নাম (ইংরেজিতে)', optional: true),
+        TextFormField(
+          controller: _nameEn,
+          textInputAction: TextInputAction.next,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            hintText: 'Dr. Rafiqul Islam',
+            prefixIcon: Icon(Icons.badge_outlined, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('ইমেইল'),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF2F5F3),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DoctorPalette.line),
+          ),
+          child: Row(
             children: [
-              const FieldLabel('ডাক্তারের নাম'),
-              TextField(
-                controller: _nameBn,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'ডা. নাম লিখুন'),
-                textInputAction: TextInputAction.next,
+              const Icon(Icons.mail_outline, size: 19, color: DoctorPalette.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  email.isEmpty ? 'ইমেইল পাওয়া যায়নি' : email,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: DoctorPalette.muted,
+                  ),
+                ),
               ),
-              const SizedBox(height: 16),
-              const FieldLabel('Name in English', optional: true),
-              TextField(
-                controller: _nameEn,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'Dr. Full Name'),
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 16),
-              const FieldLabel('বিশেষত্ব'),
-              TextField(
-                controller: _specialtyBn,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'যেমন: কার্ডিওলজি'),
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final hint in _specialtyHints)
-                    ActionChip(
-                      label: Text(hint),
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _specialtyBn.text = hint),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const FieldLabel('Specialty in English', optional: true),
-              TextField(
-                controller: _specialtyEn,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'Cardiology'),
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 16),
-              const FieldLabel('উপ-বিশেষত্ব', optional: true),
-              TextField(
-                controller: _subSpecialtyBn,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'যেমন: ইন্টারভেনশনাল'),
-                textInputAction: TextInputAction.next,
-              ),
+              const Icon(Icons.lock_outline, size: 15, color: DoctorPalette.muted),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FieldLabel('শিক্ষাগত যোগ্যতা', optional: true),
-              TextField(
-                controller: _qualifications,
-                enabled: !_busy,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  hintText: 'MBBS, FCPS (Medicine)',
-                ),
+        const _FieldLabel('পরামর্শের ভাষা'),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final language in const ['বাংলা', 'English', 'বাংলা ও English'])
+              ChoiceChip(
+                label: Text(language),
+                selected: _language == language,
+                onSelected: (_) => setState(() => _language = language),
               ),
-              const SizedBox(height: 16),
-              const FieldLabel('কর্মস্থল / হাসপাতাল', optional: true),
-              TextField(
-                controller: _hospitalBn,
-                enabled: !_busy,
-                decoration: const InputDecoration(
-                  hintText: 'যেমন: ঢাকা মেডিকেল কলেজ হাসপাতাল',
-                ),
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const FieldLabel('অভিজ্ঞতা (বছর)'),
-                        TextField(
-                          controller: _experience,
-                          enabled: !_busy,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(hintText: '5'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const FieldLabel('ফি (টাকা)'),
-                        TextField(
-                          controller: _feeTaka,
-                          enabled: !_busy,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(hintText: '500'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FieldLabel('কনসালটেশন মাধ্যম'),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  FilterChip(
-                    label: const Text('অনলাইন'),
-                    selected: _methods.contains('online'),
-                    onSelected: _busy
-                        ? null
-                        : (selected) => setState(() {
-                            if (selected) {
-                              _methods.add('online');
-                            } else {
-                              _methods.remove('online');
-                            }
-                          }),
-                  ),
-                  FilterChip(
-                    label: const Text('সরাসরি (চেম্বার)'),
-                    selected: _methods.contains('inPerson'),
-                    onSelected: _busy
-                        ? null
-                        : (selected) => setState(() {
-                            if (selected) {
-                              _methods.add('inPerson');
-                            } else {
-                              _methods.remove('inPerson');
-                            }
-                          }),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const FieldLabel('পরামর্শের ভাষা'),
-              Wrap(
-                spacing: 10,
-                children: [
-                  for (final language in const ['বাংলা', 'English'])
-                    FilterChip(
-                      label: Text(language),
-                      selected: _languages.contains(language),
-                      onSelected: _busy
-                          ? null
-                          : (selected) => setState(() {
-                              if (selected) {
-                                _languages.add(language);
-                              } else {
-                                _languages.remove(language);
-                              }
-                            }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const FieldLabel('প্রতি সেশনের সময়'),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final minutes in const [10, 15, 20, 30, 45, 60])
-                    ChoiceChip(
-                      label: Text('$minutes মিনিট'),
-                      selected: _duration == minutes,
-                      onSelected: _busy
-                          ? null
-                          : (selected) {
-                              if (selected) {
-                                setState(() => _duration = minutes);
-                              }
-                            },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const FieldLabel('সংক্ষিপ্ত পরিচিতি', optional: true),
-              TextField(
-                controller: _bioBn,
-                enabled: !_busy,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'আপনার অভিজ্ঞতা ও সেবার ধরন সংক্ষেপে লিখুন।',
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: 16),
-          InlineMessage(message: _error!),
-        ],
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _busy ? null : _goToBmdcStep,
-          child: const Text('পরবর্তী ধাপ'),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildBmdcStep() {
+  Widget _buildProfessional() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const _FieldLabel('বিশেষত্ব'),
+        TextFormField(
+          controller: _specialtyBn,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            hintText: 'মেডিসিন বিশেষজ্ঞ',
+            prefixIcon: Icon(Icons.medical_services_outlined, size: 19),
+          ),
+          validator: (value) {
+            if ((value ?? '').trim().isEmpty) return 'বিশেষত্ব লিখুন';
+            return null;
+          },
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('সাব-স্পেশালিটি', optional: true),
+        TextFormField(
+          controller: _subSpecialtyBn,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            hintText: 'ডায়াবেটিস ও হরমোন',
+            prefixIcon: Icon(Icons.category_outlined, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('ডিগ্রি / যোগ্যতা', optional: true),
+        TextFormField(
+          controller: _qualifications,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            hintText: 'MBBS, FCPS (Medicine)',
+            prefixIcon: Icon(Icons.school_outlined, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('হাসপাতাল / চেম্বার', optional: true),
+        TextFormField(
+          controller: _hospital,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            hintText: 'ঢাকা মেডিকেল কলেজ হাসপাতাল',
+            prefixIcon: Icon(Icons.local_hospital_outlined, size: 19),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('অভিজ্ঞতা (বছর)'),
+                  TextFormField(
+                    controller: _experience,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(hintText: '৫'),
+                    validator: (value) {
+                      final parsed = int.tryParse((value ?? '').trim());
+                      if (parsed == null) return 'বছর লিখুন';
+                      if (parsed < 0 || parsed > 60) return '০–৬০ এর মধ্যে';
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('ফি (টাকা)'),
+                  TextFormField(
+                    controller: _fee,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(hintText: '৫০০'),
+                    validator: (value) {
+                      final parsed = int.tryParse((value ?? '').trim());
+                      if (parsed == null || parsed < 0) return 'সঠিক ফি দিন';
+                      if (parsed > 50000) return 'সর্বোচ্চ ৫০,০০০';
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('কনসালটেশনের ধরন'),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final option in const [
+              ('online', 'অনলাইন ভিডিও'),
+              ('inPerson', 'চেম্বারে সরাসরি'),
+            ])
+              FilterChip(
+                label: Text(option.$2),
+                selected: _methods.contains(option.$1),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _methods.add(option.$1);
+                  } else if (_methods.length > 1) {
+                    _methods.remove(option.$1);
+                  }
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('সংক্ষিপ্ত পরিচিতি', optional: true),
+        TextFormField(
+          controller: _bio,
+          maxLines: 4,
+          maxLength: 500,
+          decoration: const InputDecoration(
+            hintText: 'আপনার অভিজ্ঞতা ও চিকিৎসা পদ্ধতি সম্পর্কে দুই-তিন বাক্য লিখুন।',
+            alignLabelWithHint: true,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCredentials() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _FieldLabel('BMDC নিবন্ধন নম্বর'),
+        TextFormField(
+          controller: _bmdc,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            hintText: 'যেমন: A-12345',
+            prefixIcon: Icon(Icons.confirmation_number_outlined, size: 19),
+          ),
+          validator: (value) {
+            if ((value ?? '').trim().isEmpty) return 'BMDC নম্বর লিখুন';
+            return null;
+          },
+        ),
+        const SizedBox(height: 14),
+        const _FieldLabel('সনদে লেখা নাম'),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF2F5F3),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DoctorPalette.line),
+          ),
+          child: Row(
             children: [
-              const FieldLabel('BMDC রেজিস্ট্রেশন নম্বর'),
-              TextField(
-                controller: _bmdcNumber,
-                enabled: !_busy,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(hintText: 'যেমন: A-12345'),
-                textInputAction: TextInputAction.next,
+              const Icon(
+                Icons.person_pin_outlined,
+                size: 19,
+                color: DoctorPalette.muted,
               ),
-              const SizedBox(height: 16),
-              const FieldLabel('সার্টিফিকেটে থাকা নাম', optional: true),
-              TextField(
-                controller: _bmdcName,
-                enabled: !_busy,
-                decoration: const InputDecoration(hintText: 'সার্টিফিকেটের পূর্ণ নাম'),
-              ),
-              const SizedBox(height: 18),
-              const FieldLabel('BMDC কাগজপত্র'),
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: _busy ? null : _pickDocument,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 18,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _nameBn.text.trim().isEmpty
+                      ? 'আগের ধাপে নাম লিখুন'
+                      : _nameBn.text.trim(),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: DoctorPalette.ink,
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: DoctorPalette.line),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _documentBytes == null
-                            ? Icons.upload_file_outlined
-                            : Icons.check_circle_outline,
-                        color: _documentBytes == null
-                            ? DoctorPalette.muted
-                            : DoctorPalette.teal,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _documentBytes == null
-                                  ? 'ছবি বা PDF সংযুক্ত করুন'
-                                  : _documentName,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: DoctorPalette.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _documentBytes == null
-                                  ? 'PDF, JPG বা PNG — সর্বোচ্চ ৪০০ KB'
-                                  : '${(_documentBytes!.length / 1024).toStringAsFixed(0)} KB • পরিবর্তন করতে ট্যাপ করুন',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: DoctorPalette.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Firebase Storage ব্যতীত প্রকল্পে ফাইলটি ডাক্তারের রেকর্ডের সাথে '
-                'সরাসরি সংরক্ষিত হয় এবং শুধু যাচাইকারী অ্যাডমিন পড়তে পারেন।',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: DoctorPalette.muted,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 18),
-              CheckboxListTile(
-                value: _declared,
-                onChanged: _busy
-                    ? null
-                    : (value) => setState(() => _declared = value ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(
-                  'আমি নিশ্চিত করছি যে দেওয়া তথ্য সঠিক এবং আমি BMDC নিবন্ধিত চিকিৎসক।',
-                  style: TextStyle(fontSize: 13, height: 1.4),
                 ),
               ),
             ],
           ),
         ),
-        if (_bmdcError != null || _error != null) ...[
-          const SizedBox(height: 16),
-          InlineMessage(message: _bmdcError ?? _error!),
-        ],
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: Colors.white,
+        const SizedBox(height: 16),
+        const _FieldLabel('BMDC সনদ / প্রমাণপত্র'),
+        GestureDetector(
+          onTap: _busy ? null : _pickDocument,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _documentName.isEmpty
+                  ? DoctorPalette.mintSoft
+                  : DoctorPalette.greenSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _documentName.isEmpty
+                    ? DoctorPalette.mint
+                    : DoctorPalette.green.withValues(alpha: 0.4),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  _documentName.isEmpty
+                      ? Icons.upload_file_outlined
+                      : Icons.verified_outlined,
+                  size: 26,
+                  color: _documentName.isEmpty
+                      ? DoctorPalette.teal
+                      : DoctorPalette.green,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _documentName.isEmpty ? 'ফাইল নির্বাচন করুন' : _documentName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: DoctorPalette.ink,
                   ),
-                )
-              : const Text('আবেদন জমা দিন'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _documentName.isEmpty
+                      ? 'PDF, JPG বা PNG • সর্বোচ্চ ৩৯০ KB'
+                      : '${bnDigits(((_documentBytes?.length ?? 0) / 1024).round())} KB • '
+                            'পরিবর্তন করতে আবার চাপুন',
+                  style: DoctorText.caption.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
         ),
-        TextButton(
-          onPressed: _busy ? null : () => setState(() => _step = 0),
-          child: const Text('আগের ধাপে ফিরুন'),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Icon(Icons.info_outline, size: 14, color: DoctorPalette.muted),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'সনদ শুধুমাত্র RelaxMet যাচাই দল দেখতে পান। ডকুমেন্টটি পড়া যায় '
+                'কিনা নিশ্চিত করুন — অস্পষ্ট ছবি আবেদন বিলম্বিত করে।',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: DoctorPalette.muted,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildReview() {
+    final fee = int.tryParse(_fee.text.trim()) ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InfoRow(
+          icon: Icons.person_outline,
+          label: 'নাম',
+          value: _nameBn.text.trim(),
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.medical_services_outlined,
+          label: 'বিশেষত্ব',
+          value: _specialtyBn.text.trim(),
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.local_hospital_outlined,
+          label: 'হাসপাতাল / চেম্বার',
+          value: _hospital.text.trim(),
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.timelapse_outlined,
+          label: 'অভিজ্ঞতা',
+          value: '${bnDigits(_experience.text.trim())} বছর',
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.payments_outlined,
+          label: 'কনসালটেশন ফি',
+          value: formatTaka(fee * 100),
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.confirmation_number_outlined,
+          label: 'BMDC নম্বর',
+          value: _bmdc.text.trim(),
+        ),
+        const Divider(),
+        InfoRow(
+          icon: Icons.attachment_outlined,
+          label: 'সংযুক্ত ডকুমেন্ট',
+          value: _documentName,
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () => setState(() => _accepted = !_accepted),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: Checkbox(
+                  value: _accepted,
+                  activeColor: DoctorPalette.teal,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  onChanged: (value) =>
+                      setState(() => _accepted = value ?? false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'আমি নিশ্চিত করছি যে সব তথ্য সত্য এবং আমি BMDC নিবন্ধিত ডাক্তার। '
+                  'মিথ্যা তথ্য অ্যাকাউন্ট বাতিলের কারণ হতে পারে।',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: DoctorPalette.ink,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text, {this.optional = false});
+
+  final String text;
+  final bool optional;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: DoctorPalette.ink,
+            ),
+          ),
+          if (optional)
+            const Text(
+              '  ঐচ্ছিক',
+              style: TextStyle(fontSize: 10.5, color: DoctorPalette.muted),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepIndicator extends StatelessWidget {
+  const _StepIndicator({required this.step});
+
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var index = 0; index < 4; index += 1) ...[
+          Expanded(
+            child: Container(
+              height: 5,
+              decoration: BoxDecoration(
+                color: index <= step
+                    ? DoctorPalette.teal
+                    : DoctorPalette.line,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          if (index < 3) const SizedBox(width: 6),
+        ],
       ],
     );
   }

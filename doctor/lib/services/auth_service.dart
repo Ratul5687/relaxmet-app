@@ -1,4 +1,33 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Remembers the last email address used on this device so a returning doctor
+/// does not have to retype it. The password is never stored.
+abstract final class RememberStore {
+  static const _key = 'relaxmet_doctor_last_email';
+
+  static Future<String?> readEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveEmail(String email) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (email.isEmpty) {
+        await prefs.remove(_key);
+      } else {
+        await prefs.setString(_key, email);
+      }
+    } catch (_) {
+      // A preferences failure must never block signing in.
+    }
+  }
+}
 
 /// Thin wrapper around Firebase Auth so screens stay free of plugin details.
 class DoctorAuth {

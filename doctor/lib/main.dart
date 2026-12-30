@@ -1,9 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'firebase_config.dart';
 import 'screens/gate.dart';
+import 'services/push_service.dart';
 import 'theme.dart';
 import 'widgets/doctor_logo.dart';
 import 'widgets/section_card.dart';
@@ -20,6 +22,8 @@ Future<void> main() async {
   } else {
     try {
       await Firebase.initializeApp(options: options);
+      FirebaseMessaging.onBackgroundMessage(doctorBackgroundHandler);
+      await PushService.initialize();
     } catch (error) {
       configurationError = 'Firebase শুরু করা যায়নি: $error';
     }
@@ -38,6 +42,8 @@ class DoctorApp extends StatelessWidget {
     return MaterialApp(
       title: 'RelaxMet Doctor',
       debugShowCheckedModeBanner: false,
+      navigatorKey: AppHandles.navigatorKey,
+      scaffoldMessengerKey: AppHandles.messengerKey,
       theme: buildDoctorTheme(),
       locale: const Locale('bn'),
       supportedLocales: const [Locale('bn'), Locale('en')],

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="doctor_cream">#F7F8F5</color>
+    <color name="doctor_cream">#F6F8F7</color>
+    <!-- Tint used by FCM for the small notification icon. -->
+    <color name="notification_accent">#0E7C66</color>
 </resources>

@@ -10,6 +10,11 @@ RELAXMET_ADMIN_EMAIL = "sarowar.aipro71@gmail.com"
 [observability]
 enabled = true
 
+# Appointment push sweep: every two minutes the Worker looks for appointment
+# state changes that have not been pushed yet and sends a real FCM notification.
+[triggers]
+crons = ["*/2 * * * *"]
+
 # Encrypted audio for premium episodes lives in KV, never in the public assets
 # folder, so a premium file has no permanent public URL.
 [[kv_namespaces]]

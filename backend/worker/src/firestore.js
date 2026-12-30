@@ -5,8 +5,10 @@
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/datastore';
 
-let cachedToken = { value: '', expiresAt: 0 };
 let cachedAccount = {};
+// One cached OAuth token per scope so the datastore and messaging calls never
+// overwrite each other's credentials.
+const tokenCache = {};
 
 function base64UrlFromBytes(bytes) {
   let binary = '';
@@ -45,9 +47,10 @@ function serviceAccount(env) {
   return cachedAccount;
 }
 
-export async function accessToken(env) {
+export async function accessToken(env, scope = SCOPE) {
   const now = Date.now();
-  if (cachedToken.value && cachedToken.expiresAt > now + 60000) return cachedToken.value;
+  const cached = tokenCache[scope];
+  if (cached && cached.value && cached.expiresAt > now + 60000) return cached.value;
 
   const account = serviceAccount(env);
   const issuedAt = Math.floor(now / 1000);
@@ -55,7 +58,7 @@ export async function accessToken(env) {
   const claims = base64UrlFromString(
     JSON.stringify({
       iss: account.email,
-      scope: SCOPE,
+      scope,
       aud: TOKEN_URL,
       iat: issuedAt,
       exp: issuedAt + 3600,
@@ -87,11 +90,11 @@ export async function accessToken(env) {
     throw new Error(`Google token exchange failed with status ${response.status}.`);
   }
   const payload = await response.json();
-  cachedToken = {
+  tokenCache[scope] = {
     value: payload.access_token,
     expiresAt: now + (Number(payload.expires_in) || 3600) * 1000,
   };
-  return cachedToken.value;
+  return tokenCache[scope].value;
 }
 
 export function documentRoot(env) {
