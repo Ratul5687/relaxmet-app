@@ -158,6 +158,8 @@ service cloud.firestore {
         'photoUrl', 'videoUrl', 'consultationFeeCents', 'currency',
         'experienceYears', 'consultationMethods',
         'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt',
+        'subSpecialtyBn', 'subSpecialtyEn', 'hospitalBn', 'hospitalEn',
+        'languages', 'onlineStatus', 'consultationDurationMinutes',
         'active',
         'reviewedAt', 'auditId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
       ]);
@@ -187,6 +189,20 @@ service cloud.firestore {
         && data.get('consultationMethods', []).size() <= 2
         && data.get('consultationMethods', []).toSet()
           .hasOnly(['online', 'inPerson'])
+        // Presence and profile extras are optional so older doctor records keep
+        // working; when present they are strictly validated.
+        && optionalString(data.get('subSpecialtyBn', ''), 200)
+        && optionalString(data.get('subSpecialtyEn', ''), 200)
+        && optionalString(data.get('hospitalBn', ''), 200)
+        && optionalString(data.get('hospitalEn', ''), 200)
+        && data.get('languages', []) is list
+        && data.get('languages', []).size() <= 8
+        && (!data.keys().hasAny(['onlineStatus'])
+          || data.onlineStatus in ['online', 'busy', 'unavailable', 'offline'])
+        && (!data.keys().hasAny(['consultationDurationMinutes'])
+          || (data.consultationDurationMinutes is int
+            && data.consultationDurationMinutes >= 5
+            && data.consultationDurationMinutes <= 240))
         && data.verificationStatus in ['pending', 'verified', 'rejected']
         && data.verified is bool
         && data.isPublic is bool

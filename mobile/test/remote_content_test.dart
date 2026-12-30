@@ -30,13 +30,34 @@ class FakeRemoteRepository implements RemoteContentRepository {
   }
 
   @override
-  Future<void> requestAppointment(RemoteAppointmentRequest request) async {
+  Future<String> requestAppointment(RemoteAppointmentRequest request) async {
     appointmentPayloads.add(request.appointmentFields());
     final error = appointmentError;
     if (error != null) throw error;
     final barrier = appointmentBarrier;
     if (barrier != null) await barrier.future;
+    return 'appointment-${appointmentPayloads.length}';
   }
+
+  @override
+  Stream<List<RemoteAppointment>> watchMyAppointments() =>
+      Stream.value(const <RemoteAppointment>[]);
+
+  @override
+  Future<void> submitPaymentReference(
+    String appointmentId,
+    String reference,
+  ) async {
+    paymentReferences.add('$appointmentId:$reference');
+  }
+
+  @override
+  Future<void> cancelAppointment(String appointmentId) async {
+    cancelled.add(appointmentId);
+  }
+
+  final paymentReferences = <String>[];
+  final cancelled = <String>[];
 
   void emit(String collection, List<RemoteDocument> docs) {
     streams[collection]!.add(
@@ -525,11 +546,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Dr. Verified Example'), findsOneWidget);
       expect(find.textContaining('৳1200.50'), findsOneWidget);
-      expect(find.text('Live availability'), findsOneWidget);
-      expect(find.text('No current availability.'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(find.byKey(const Key('doctor-book-doctor')))
+            .widget<FilledButton>(
+              find.byKey(const Key('doctor-row-book-doctor')),
+            )
             .onPressed,
         isNull,
       );
@@ -553,53 +574,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<FilledButton>(find.byKey(const Key('doctor-book-doctor')))
+            .widget<FilledButton>(
+              find.byKey(const Key('doctor-row-book-doctor')),
+            )
             .onPressed,
         isNotNull,
       );
-      await tester.tap(find.byKey(const Key('doctor-slot-doctor-slot-two')));
+      await tester.tap(find.byKey(const Key('doctor-row-book-doctor')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('doctor-booking')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('doctor-slot-slot-two')));
       await tester.enterText(
-        find.byKey(const Key('doctor-contact-doctor')),
+        find.byKey(const Key('doctor-patient-contact')),
         '01700000000',
       );
       await tester.enterText(
-        find.byKey(const Key('doctor-note-doctor')),
+        find.byKey(const Key('doctor-patient-note')),
         'Evening works best.',
       );
       final commit = Completer<void>();
       repo.appointmentBarrier = commit;
-      await tester.tap(find.byKey(const Key('doctor-book-doctor')));
+      await tester.tap(find.byKey(const Key('doctor-booking-submit')));
       await tester.pump();
       expect(repo.appointmentPayloads, hasLength(1));
-      expect(
-        find.byKey(const Key('doctor-request-progress-doctor')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('doctor-request-success-doctor')),
-        findsNothing,
-      );
-      expect(
-        tester
-            .widget<FilledButton>(find.byKey(const Key('doctor-book-doctor')))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.byKey(const Key('doctor-book-doctor')));
+      expect(find.byKey(const Key('doctor-booking-progress')), findsOneWidget);
+      expect(find.byKey(const Key('doctor-booking-pay')), findsNothing);
+      await tester.tap(find.byKey(const Key('doctor-booking-submit')));
       await tester.pump();
       expect(repo.appointmentPayloads, hasLength(1));
 
       commit.complete();
-      await tester.pump();
-      expect(
-        find.byKey(const Key('doctor-request-progress-doctor')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('doctor-request-success-doctor')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('PAYMENT_PENDING'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('doctor-booking-progress')), findsNothing);
+      expect(find.byKey(const Key('doctor-booking-pay')), findsOneWidget);
       expect(repo.appointmentPayloads.single, {
         'doctorId': 'doctor',
         'doctorUserId': 'doctor-account',
@@ -614,16 +621,7 @@ void main() {
         'patientName': 'Amina Rahman',
         'patientNote': 'Evening works best.',
       });
-      expect(
-        tester
-            .widget<FilledButton>(find.byKey(const Key('doctor-book-doctor')))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.byKey(const Key('doctor-book-doctor')));
-      await tester.pump();
-      expect(repo.appointmentPayloads, hasLength(1));
-      await tester.tap(find.byTooltip('Back'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tab-profile')));
       await tester.pumpAndSettle();
@@ -694,51 +692,32 @@ void main() {
     await tester.pumpAndSettle();
 
     repo.appointmentError = const AnonymousAuthDisabledException();
+    await tester.tap(find.byKey(const Key('doctor-row-book-doctor')));
+    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('doctor-contact-doctor')),
+      find.byKey(const Key('doctor-patient-contact')),
       '01700000000',
     );
-    await tester.tap(find.byKey(const Key('doctor-book-doctor')));
+    await tester.tap(find.byKey(const Key('doctor-booking-submit')));
     await tester.pump();
-    expect(
-      find.byKey(const Key('doctor-request-error-doctor')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('doctor-booking-error')), findsOneWidget);
     expect(
       find.textContaining('Anonymous sign-in is disabled'),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const Key('doctor-request-success-doctor')),
-      findsNothing,
-    );
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const Key('doctor-book-doctor')))
-          .onPressed,
-      isNotNull,
-    );
+    expect(find.byKey(const Key('doctor-booking-pay')), findsNothing);
 
     repo.appointmentError = StateError('offline');
-    await tester.tap(find.byKey(const Key('doctor-book-doctor')));
+    await tester.tap(find.byKey(const Key('doctor-booking-submit')));
     await tester.pump();
-    expect(
-      find.textContaining('The request could not be sent'),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('doctor-request-success-doctor')),
-      findsNothing,
-    );
+    expect(find.textContaining('Check your connection'), findsOneWidget);
+    expect(find.byKey(const Key('doctor-booking-pay')), findsNothing);
 
     repo.appointmentError = null;
-    await tester.tap(find.byKey(const Key('doctor-book-doctor')));
-    await tester.pump();
-    expect(find.byKey(const Key('doctor-request-error-doctor')), findsNothing);
-    expect(
-      find.byKey(const Key('doctor-request-success-doctor')),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const Key('doctor-booking-submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('doctor-booking-error')), findsNothing);
+    expect(find.byKey(const Key('doctor-booking-pay')), findsOneWidget);
     expect(repo.appointmentPayloads, hasLength(3));
     expect(repo.appointmentPayloads.last.containsKey('patientNote'), isFalse);
     await tester.pumpWidget(const SizedBox());

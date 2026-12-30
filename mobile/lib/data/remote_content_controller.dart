@@ -104,13 +104,40 @@ class RemoteContentController extends ChangeNotifier {
     await _start();
   }
 
-  Future<void> requestAppointment(RemoteAppointmentRequest request) async {
+  Future<String> requestAppointment(RemoteAppointmentRequest request) async {
     if (!_enabled || _disposed) {
       throw StateError('Appointment requests are unavailable');
     }
     final repository = _repository ??= await _repositoryLoader?.call();
     if (repository == null) throw StateError('Remote repository unavailable');
-    await repository.requestAppointment(request);
+    return repository.requestAppointment(request);
+  }
+
+  /// The signed-in patient's own appointments. Errors (for example anonymous
+  /// sign-in being disabled) are surfaced to the appointment screen instead of
+  /// being turned into an empty list, so the UI can stay honest.
+  Stream<List<RemoteAppointment>> watchMyAppointments() async* {
+    if (!_enabled || _disposed) {
+      throw StateError('Appointments are unavailable');
+    }
+    final repository = _repository ??= await _repositoryLoader?.call();
+    if (repository == null) throw StateError('Remote repository unavailable');
+    yield* repository.watchMyAppointments();
+  }
+
+  Future<void> submitPaymentReference(
+    String appointmentId,
+    String reference,
+  ) async {
+    final repository = _repository ??= await _repositoryLoader?.call();
+    if (repository == null) throw StateError('Remote repository unavailable');
+    await repository.submitPaymentReference(appointmentId, reference);
+  }
+
+  Future<void> cancelAppointment(String appointmentId) async {
+    final repository = _repository ??= await _repositoryLoader?.call();
+    if (repository == null) throw StateError('Remote repository unavailable');
+    await repository.cancelAppointment(appointmentId);
   }
 
   Future<void> _start() async {

@@ -36,6 +36,13 @@ abstract final class RemoteContentParser {
     'isPublic',
     'verifiedBy',
     'verifiedAt',
+    'subSpecialtyBn',
+    'subSpecialtyEn',
+    'hospitalBn',
+    'hospitalEn',
+    'languages',
+    'onlineStatus',
+    'consultationDurationMinutes',
   ];
   static const _slotFields = [
     'doctorId',
@@ -444,7 +451,35 @@ abstract final class RemoteContentParser {
       consultationMethods: _methods(data['consultationMethods']),
       verifiedBy: verifiedBy,
       verifiedAt: verifiedAt,
+      subSpecialtyBn: _optionalText(data, 'subSpecialtyBn'),
+      subSpecialtyEn: _optionalText(data, 'subSpecialtyEn'),
+      hospitalBn: _optionalText(data, 'hospitalBn'),
+      hospitalEn: _optionalText(data, 'hospitalEn'),
+      languages: _languages(data['languages']),
+      onlineStatus: DoctorOnlineStatus.fromName(data['onlineStatus']),
+      consultationDurationMinutes: _optionalDuration(
+        data['consultationDurationMinutes'],
+      ),
     );
+  }
+
+  static List<String> _languages(Object? value) {
+    if (value is! List) return const [];
+    final result = <String>[];
+    for (final item in value) {
+      if (item is! String) continue;
+      final trimmed = item.trim();
+      if (trimmed.isEmpty || trimmed.length > 60) continue;
+      if (!result.contains(trimmed)) result.add(trimmed);
+      if (result.length == 8) break;
+    }
+    return List<String>.unmodifiable(result);
+  }
+
+  /// Consultation length is optional and only rendered when it is a sane value.
+  static int? _optionalDuration(Object? value) {
+    if (value is! int || value < 5 || value > 240) return null;
+    return value;
   }
 
   static List<String> _methods(Object? value) {

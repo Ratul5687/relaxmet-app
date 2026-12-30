@@ -58,22 +58,8 @@ class FirebaseContentRepository implements RemoteContentRepository {
   }
 
   @override
-  Future<void> requestAppointment(RemoteAppointmentRequest request) async {
-    var user = _auth.currentUser;
-    if (user == null) {
-      try {
-        user = (await _auth.signInAnonymously()).user;
-      } on FirebaseAuthException catch (error) {
-        if (error.code == 'operation-not-allowed' ||
-            error.code == 'admin-restricted-operation') {
-          throw const AnonymousAuthDisabledException();
-        }
-        rethrow;
-      }
-    }
-    if (user == null) {
-      throw StateError('Firebase sign-in did not return a user');
-    }
+  Future<String> requestAppointment(RemoteAppointmentRequest request) async {
+    final user = await _ensureUser();
     final uid = user.uid;
     final fields = request.appointmentFields();
     fields['scheduledAt'] = Timestamp.fromDate(request.scheduledAt);
@@ -109,6 +95,113 @@ class FirebaseContentRepository implements RemoteContentRepository {
         ),
       });
     });
+    return appointmentRef.id;
+  }
+
+  @override
+  Stream<List<RemoteAppointment>> watchMyAppointments() async* {
+    final user = await _ensureUser();
+    yield* _firestore
+        .collection('appointments')
+        .where('userId', isEqualTo: user.uid)
+        .snapshots()
+        .map((snapshot) {
+          final items = [
+            for (final document in snapshot.docs)
+              _appointment(document.id, document.data()),
+          ];
+          items.sort((a, b) {
+            final left =
+                a.scheduledAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final right =
+                b.scheduledAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return right.compareTo(left);
+          });
+          return List<RemoteAppointment>.unmodifiable(items);
+        });
+  }
+
+  @override
+  Future<void> submitPaymentReference(
+    String appointmentId,
+    String reference,
+  ) async {
+    final trimmed = reference.trim();
+    if (trimmed.isEmpty) throw StateError('reference-required');
+    // Only the exact transition the security rules allow: the money is still
+    // unverified until an admin checks the reference.
+    await _firestore.collection('appointments').doc(appointmentId).update({
+      'status': 'PAYMENT_RECEIVED',
+      'paymentStatus': 'submitted',
+      'paymentReference': trimmed,
+      'paymentSubmittedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<void> cancelAppointment(String appointmentId) async {
+    await _firestore
+        .collection('appointments')
+        .doc(appointmentId)
+        .update({'status': 'CANCELLED'});
+  }
+
+  Future<User> _ensureUser() async {
+    var user = _auth.currentUser;
+    if (user == null) {
+      try {
+        user = (await _auth.signInAnonymously()).user;
+      } on FirebaseAuthException catch (error) {
+        if (error.code == 'operation-not-allowed' ||
+            error.code == 'admin-restricted-operation') {
+          throw const AnonymousAuthDisabledException();
+        }
+        rethrow;
+      }
+    }
+    if (user == null) {
+      throw StateError('Firebase sign-in did not return a user');
+    }
+    return user;
+  }
+
+  static RemoteAppointment _appointment(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    return RemoteAppointment(
+      id: id,
+      doctorId: data['doctorId'] is String ? data['doctorId'] as String : '',
+      scheduledAt: _dateTime(data['scheduledAt']),
+      status: data['status'] is String ? data['status'] as String : '',
+      paymentStatus: data['paymentStatus'] is String
+          ? data['paymentStatus'] as String
+          : '',
+      feeCents: data['feeCents'] is int ? data['feeCents'] as int : 0,
+      currency: data['currency'] is String ? data['currency'] as String : 'BDT',
+      consultationMethod: data['consultationMethod'] is String
+          ? data['consultationMethod'] as String
+          : '',
+      patientName: data['patientName'] is String
+          ? data['patientName'] as String
+          : '',
+      patientContact: data['patientContact'] is String
+          ? data['patientContact'] as String
+          : '',
+      patientNote: data['patientNote'] is String
+          ? data['patientNote'] as String
+          : '',
+      meetingUrl: data['meetingUrl'] is String
+          ? data['meetingUrl'] as String
+          : null,
+      createdAt: _dateTime(data['createdAt']),
+    );
+  }
+
+  static DateTime? _dateTime(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 
   Query<Map<String, dynamic>> _publicQuery(String collection) {

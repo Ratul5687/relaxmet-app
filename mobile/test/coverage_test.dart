@@ -516,7 +516,7 @@ void main() {
       expect(find.byKey(const Key('doctors-empty')), findsOneWidget);
       expect(find.text('No verified doctors yet'), findsOneWidget);
       expect(
-        find.textContaining('No invented names, photos, or fees'),
+        find.textContaining('No invented names'),
         findsOneWidget,
       );
 

@@ -123,9 +123,166 @@ class AnonymousAuthDisabledException implements Exception {
 abstract interface class RemoteContentRepository {
   Stream<RemoteSnapshot> watch(String collection);
 
-  Future<void> requestAppointment(RemoteAppointmentRequest request);
+  /// Returns the id of the created appointment document so the app can show the
+  /// real booking reference instead of an invented one.
+  Future<String> requestAppointment(RemoteAppointmentRequest request);
+
+  /// The signed-in patient's own appointments only; the security rules refuse
+  /// anybody else's records.
+  Stream<List<RemoteAppointment>> watchMyAppointments();
+
+  Future<void> submitPaymentReference(String appointmentId, String reference);
+
+  Future<void> cancelAppointment(String appointmentId);
 
   bool get hasAuthenticatedUser;
+}
+
+/// A doctor's live presence. Presence is separate from bookability: a doctor can
+/// be online while every slot is taken, so the UI never derives one from the
+/// other.
+enum DoctorOnlineStatus {
+  online('অনলাইনে', 'Online'),
+  busy('ব্যস্ত', 'Busy'),
+  unavailable('সাময়িকভাবে অনুপলব্ধ', 'Temporarily unavailable'),
+  offline('অফলাইন', 'Offline'),
+  unknown('অবস্থা জানানো হয়নি', 'Status not set');
+
+  const DoctorOnlineStatus(this.labelBn, this.labelEn);
+
+  final String labelBn;
+  final String labelEn;
+
+  bool get isOnline => this == DoctorOnlineStatus.online;
+  bool get isKnown => this != DoctorOnlineStatus.unknown;
+
+  String label(bool bengali) => bengali ? labelBn : labelEn;
+
+  static DoctorOnlineStatus fromName(Object? value) {
+    if (value is! String || value.trim().isEmpty) {
+      return DoctorOnlineStatus.unknown;
+    }
+    final needle = value.trim().toLowerCase();
+    for (final status in DoctorOnlineStatus.values) {
+      if (status.name == needle) return status;
+    }
+    return DoctorOnlineStatus.unknown;
+  }
+}
+
+/// Patient-side view of one appointment record. Every field comes from
+/// Firestore; nothing here is derived from a local guess.
+@immutable
+class RemoteAppointment {
+  const RemoteAppointment({
+    required this.id,
+    required this.doctorId,
+    required this.scheduledAt,
+    required this.status,
+    required this.paymentStatus,
+    required this.feeCents,
+    required this.currency,
+    required this.consultationMethod,
+    required this.patientName,
+    required this.patientContact,
+    required this.patientNote,
+    required this.meetingUrl,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String doctorId;
+  final DateTime? scheduledAt;
+  final String status;
+  final String paymentStatus;
+  final int feeCents;
+  final String currency;
+  final String consultationMethod;
+  final String patientName;
+  final String patientContact;
+  final String patientNote;
+  final String? meetingUrl;
+  final DateTime? createdAt;
+
+  String get fee => formatMinorUnits(feeCents, currency);
+
+  AppointmentGroup get group => appointmentGroupOf(status);
+
+  bool get canSubmitPayment => status == 'PAYMENT_PENDING';
+
+  bool get canCancel => const {
+    'PAYMENT_PENDING',
+    'PAYMENT_RECEIVED',
+    'PENDING_ADMIN_APPROVAL',
+    'ADMIN_APPROVED',
+    'DOCTOR_NOTIFIED',
+    'TIME_PENDING',
+    'TIME_CONFIRMED',
+  }.contains(status);
+
+  /// A consultation room only opens for a doctor-confirmed time that carries a
+  /// real meeting link. An old booking can never reopen a finished session.
+  bool get canJoin =>
+      status == 'TIME_CONFIRMED' && (meetingUrl?.trim().isNotEmpty ?? false);
+
+  String statusLabel(bool bengali) => appointmentStatusLabel(status, bengali);
+
+  String paymentLabel(bool bengali) => switch (paymentStatus) {
+    'submitted' => bengali ? 'পেমেন্ট জমা হয়েছে' : 'Payment submitted',
+    'paid' || 'verified' => bengali ? 'পেমেন্ট যাচাইকৃত' : 'Payment verified',
+    'refunded' => bengali ? 'রিফান্ড হয়েছে' : 'Refunded',
+    _ => bengali ? 'পেমেন্ট বাকি' : 'Payment due',
+  };
+
+  String methodLabel(bool bengali) => consultationMethod == 'online'
+      ? (bengali ? 'অনলাইন ভিডিও কল' : 'Online video call')
+      : (bengali ? 'চেম্বারে সরাসরি' : 'In person at the chamber');
+}
+
+enum AppointmentGroup {
+  paymentPending('পেমেন্ট অপেক্ষমাণ', 'Pending payment'),
+  verification('পেমেন্ট যাচাই', 'Payment verification'),
+  waitingSchedule('সময় নির্ধারণের অপেক্ষায়', 'Waiting for schedule'),
+  confirmed('নিশ্চিত', 'Confirmed'),
+  completed('সম্পন্ন', 'Completed'),
+  cancelled('বাতিল', 'Cancelled');
+
+  const AppointmentGroup(this.labelBn, this.labelEn);
+
+  final String labelBn;
+  final String labelEn;
+
+  String label(bool bengali) => bengali ? labelBn : labelEn;
+}
+
+AppointmentGroup appointmentGroupOf(String status) => switch (status) {
+  'PAYMENT_PENDING' => AppointmentGroup.paymentPending,
+  'PAYMENT_RECEIVED' || 'PENDING_ADMIN_APPROVAL' => AppointmentGroup.verification,
+  'ADMIN_APPROVED' ||
+  'DOCTOR_NOTIFIED' ||
+  'TIME_PENDING' => AppointmentGroup.waitingSchedule,
+  'TIME_CONFIRMED' => AppointmentGroup.confirmed,
+  'COMPLETED' => AppointmentGroup.completed,
+  _ => AppointmentGroup.cancelled,
+};
+
+String appointmentStatusLabel(String status, bool bengali) {
+  final bn = bengali;
+  return switch (status) {
+    'PAYMENT_PENDING' => bn ? 'পেমেন্ট অপেক্ষমাণ' : 'Payment pending',
+    'PAYMENT_RECEIVED' => bn ? 'পেমেন্ট জমা হয়েছে' : 'Payment submitted',
+    'PENDING_ADMIN_APPROVAL' =>
+      bn ? 'অ্যাডমিন যাচাইয়ের অপেক্ষায়' : 'Pending admin approval',
+    'ADMIN_APPROVED' => bn ? 'অ্যাডমিন অনুমোদিত' : 'Admin approved',
+    'DOCTOR_NOTIFIED' => bn ? 'ডাক্তারকে জানানো হয়েছে' : 'Doctor notified',
+    'TIME_PENDING' => bn ? 'সময় নির্ধারণের অপেক্ষায়' : 'Time pending',
+    'TIME_CONFIRMED' => bn ? 'সময় নিশ্চিত' : 'Time confirmed',
+    'COMPLETED' => bn ? 'সম্পন্ন' : 'Completed',
+    'CANCELLED' => bn ? 'বাতিল' : 'Cancelled',
+    'REJECTED' => bn ? 'প্রত্যাখ্যাত' : 'Rejected',
+    'REFUNDED' => bn ? 'রিফান্ড হয়েছে' : 'Refunded',
+    _ => bn ? 'অবস্থা অজানা' : 'Unknown status',
+  };
 }
 
 @immutable
@@ -149,6 +306,13 @@ class RemoteProfessional {
     required this.consultationMethods,
     required this.verifiedBy,
     required this.verifiedAt,
+    this.subSpecialtyBn = '',
+    this.subSpecialtyEn = '',
+    this.hospitalBn = '',
+    this.hospitalEn = '',
+    this.languages = const [],
+    this.onlineStatus = DoctorOnlineStatus.unknown,
+    this.consultationDurationMinutes,
   });
 
   final String id;
@@ -169,18 +333,64 @@ class RemoteProfessional {
   final List<String> consultationMethods;
   final String verifiedBy;
   final DateTime verifiedAt;
+  final String subSpecialtyBn;
+  final String subSpecialtyEn;
+  final String hospitalBn;
+  final String hospitalEn;
+  final List<String> languages;
+  final DoctorOnlineStatus onlineStatus;
+
+  /// Only shown when the doctor's profile really declares a duration.
+  final int? consultationDurationMinutes;
 
   bool get canBeBooked => userId.isNotEmpty;
+
+  bool get isOnline => onlineStatus.isOnline;
 
   String consultationMethod() => consultationMethods.contains('online')
       ? 'online'
       : 'inPerson';
+
+  String get fee => formatMinorUnits(consultationFeeCents, currency);
 
   String name(bool bengali) => bengali ? nameBn : nameEn;
   String specialty(bool bengali) => bengali ? specialtyBn : specialtyEn;
   String qualifications(bool bengali) =>
       bengali ? qualificationsBn : qualificationsEn;
   String bio(bool bengali) => bengali ? bioBn : bioEn;
+
+  String subSpecialty(bool bengali) {
+    final value = (bengali ? subSpecialtyBn : subSpecialtyEn).trim();
+    if (value.isNotEmpty) return value;
+    final fallback = (bengali ? subSpecialtyEn : subSpecialtyBn).trim();
+    return fallback;
+  }
+
+  String hospital(bool bengali) {
+    final value = (bengali ? hospitalBn : hospitalEn).trim();
+    if (value.isNotEmpty) return value;
+    return (bengali ? hospitalEn : hospitalBn).trim();
+  }
+
+  /// Case-insensitive match across name, specialty and sub-specialty, so search
+  /// works in either language without extra indices.
+  bool matches(String query) {
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return true;
+    final haystack = [
+      nameBn,
+      nameEn,
+      specialtyBn,
+      specialtyEn,
+      subSpecialtyBn,
+      subSpecialtyEn,
+      qualificationsBn,
+      qualificationsEn,
+      hospitalBn,
+      hospitalEn,
+    ].join(' ').toLowerCase();
+    return haystack.contains(needle);
+  }
 }
 
 @immutable
