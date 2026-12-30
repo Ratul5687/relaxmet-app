@@ -314,22 +314,33 @@ async function requireReleasePublisher(env, request) {
   if (!token) throw new AiError('unauthenticated', 'Authentication is required.', 401);
 
   let accountEmail = '';
+  let accountClientId = '';
   try {
-    accountEmail = String(JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}').client_email || '').trim();
+    const parsed = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}');
+    accountEmail = String(parsed.client_email || '').trim();
+    accountClientId = String(parsed.client_id || '').trim();
   } catch {
     accountEmail = '';
   }
 
-  if (accountEmail) {
-    const info = await fetch(
+  if (accountClientId) {
+    // Service-account access tokens carry the account's numeric client id in
+    // `azp`/`sub`; they do not carry an email claim unless userinfo scope was
+    // requested, so the client id is the identity to compare.
+    const response = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
-    )
-      .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null);
-    const email = String(info?.email || '').trim();
-    if (email && email.toLowerCase() === accountEmail.toLowerCase()) {
-      return { uid: 'service-account', email };
+    ).catch(() => null);
+    const info = response && response.ok ? await response.json().catch(() => null) : null;
+    const azp = String(info?.azp || '').trim();
+    const sub = String(info?.sub || '').trim();
+    if (azp === accountClientId || sub === accountClientId) {
+      return { uid: 'service-account', email: accountEmail };
     }
+    console.log(
+      `release publisher token rejected: status=${response ? response.status : 'network'}`,
+      `azp=${azp || '-'}`,
+      `sub=${sub || '-'}`,
+    );
   }
 
   // Anything else must be a human admin session token.
