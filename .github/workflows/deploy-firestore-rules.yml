@@ -1,0 +1,58 @@
+# Deploys ONLY the Firestore security rules (no functions, no hosting).
+#
+# The RelaxMet project cannot deploy Cloud Functions on its current plan, so the
+# all-in-one backend workflow fails before it reaches the rules. This workflow
+# keeps rule deployments reviewable and independent. It never runs on push and
+# requires an explicit confirmation.
+#
+# One-time repository setup: secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU with
+# Firestore Admin on the monerbondhu-wellness project.
+name: Deploy Firestore rules (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY to confirm the rules deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-rules-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Refuse to run without explicit confirmation
+        if: inputs.confirm != 'DEPLOY'
+        run: |
+          echo "::error::Deployment not confirmed. Re-run and type DEPLOY."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Materialize Google credentials outside the checkout
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Deploy Firestore security rules
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: |
+          npx --yes firebase-tools@latest deploy \
+            --only firestore:rules \
+            --project monerbondhu-wellness --non-interactive
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
