@@ -623,6 +623,10 @@ void main() {
       });
       await tester.pageBack();
       await tester.pumpAndSettle();
+      // Booking is its own route now, so returning home needs two pops:
+      // booking page -> doctor section -> home shell.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tab-profile')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile-premium-tile')));
