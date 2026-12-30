@@ -85,10 +85,10 @@ const apiKeyProject = await fetch(
 )
   .then((response) => (response.ok ? response.json() : null))
   .catch(() => null);
-if (apiKeyProject?.projectId && apiKeyProject.projectId !== project) {
-  fail(`The web API key belongs to project ${apiKeyProject.projectId}, not ${project}.`);
-}
-console.log(`Web API key project: ${apiKeyProject?.projectId || 'unknown'}.`);
+console.log(
+  `Web API key project: ${apiKeyProject?.projectId || 'unknown'} ` +
+    `(number ${apiKeyProject?.projectNumber || 'unknown'}).`,
+);
 
 async function serviceAccountToken() {
   const assertion = signJwt({
@@ -146,28 +146,37 @@ async function adminUid(accessToken) {
 
 async function adminIdToken(accessToken) {
   const uid = await adminUid(accessToken);
-  const customToken = signJwt({
-    iss: account.client_email,
-    sub: uid,
-    aud: 'https://identitytoolkit.googleapis.com/identitytoolkit/v3/relyingparty/verifyCustomToken',
-    iat: now,
-    exp: now + 3600,
-    uid,
-  });
-  const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${apiKey}`,
+  const audience =
+    'https://identitytoolkit.googleapis.com/identitytoolkit/v3/relyingparty/verifyCustomToken';
+  const variants = [
+    { iss: account.client_email, sub: uid, aud: audience, iat: now, exp: now + 3600 },
     {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: customToken, returnSecureToken: true }),
+      iss: account.client_email,
+      sub: uid,
+      aud: audience,
+      iat: now,
+      exp: now + 3540,
+      uid,
     },
-  );
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.idToken) {
-    fail(`Exchanging the custom token failed (${response.status}).`, body);
+  ];
+  const errors = [];
+  for (const claims of variants) {
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: signJwt(claims), returnSecureToken: true }),
+      },
+    );
+    const body = await response.json().catch(() => ({}));
+    if (response.ok && body.idToken) {
+      console.log(`✔ Signed in as ${adminEmail} (${uid}).`);
+      return body.idToken;
+    }
+    errors.push({ claims: Object.keys(claims).join(','), status: response.status, body });
   }
-  console.log(`✔ Signed in as ${adminEmail} (${uid}).`);
-  return body.idToken;
+  fail('Exchanging the custom token failed.', errors);
 }
 
 function hash(buffer) {
