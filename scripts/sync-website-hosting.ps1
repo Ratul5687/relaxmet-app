@@ -12,6 +12,16 @@ New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $destination -Recurse -Force
 Remove-Item (Join-Path $destination 'tools') -Recurse -Force -ErrorAction SilentlyContinue
 
+# The official Doctor download page is a separate Hosting site.
+$doctorSource = Join-Path $root 'doctor-site'
+$doctorDestination = Join-Path $root 'backend\firebase\doctor-site'
+if (Test-Path $doctorSource) {
+  if (Test-Path $doctorDestination) { Remove-Item $doctorDestination -Recurse -Force }
+  New-Item -ItemType Directory -Path $doctorDestination | Out-Null
+  Copy-Item -Path (Join-Path $doctorSource '*') -Destination $doctorDestination -Recurse -Force
+  Write-Output "Doctor download payload ready at $doctorDestination"
+}
+
 Write-Output "Website hosting payload ready at $destination"
 Write-Output 'Preview locally: node website/tools/serve.mjs 8788'
 Write-Output 'Deploy after approval: firebase deploy --project monerbondhu-wellness --only hosting:website'

@@ -45,6 +45,8 @@ jobs:
           mkdir -p backend/firebase/website
           cp -r website/. backend/firebase/website/
           rm -rf backend/firebase/website/tools
+          mkdir -p backend/firebase/doctor-site
+          cp -r doctor-site/. backend/firebase/doctor-site/
 
       # NOTE: the APK is intentionally NOT copied into Hosting. The Spark plan
       # rejects executable files ("Executable files are forbidden on the Spark
@@ -99,6 +101,34 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: npx --yes firebase-tools@latest deploy --only hosting --config firebase.relaxmet.json --project monerbondhu-wellness --non-interactive
+
+      # The official Doctor download page has its own site so the patient
+      # website is never touched by a Doctor release.
+      - name: Ensure the Doctor download Hosting site exists
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: |
+          npx --yes firebase-tools@latest hosting:sites:create relaxmet-doctor \
+            --project monerbondhu-wellness --non-interactive \
+            || echo "Hosting site relaxmet-doctor already exists or is being reused."
+
+      - name: Deploy the Doctor download site
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: npx --yes firebase-tools@latest deploy --only hosting --config firebase.doctor.json --project monerbondhu-wellness --non-interactive
+
+      # One-time bootstrap of the first Doctor release. Everyday publishing is
+      # done from the Admin Panel, not from this workflow.
+      - name: Seed the initial Doctor release (only when a seed file exists)
+        if: hashFiles('scripts/doctor-release-seed.json') != ''
+        working-directory: backend/firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_PROJECT: monerbondhu-wellness
+          SEED_PATH: ${{ github.workspace }}/scripts/doctor-release-seed.json
+        run: node "$GITHUB_WORKSPACE/scripts/seed_doctor_release.mjs"
 
       - name: Remove credentials
         if: always()

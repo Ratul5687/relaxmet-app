@@ -599,6 +599,30 @@ service cloud.firestore {
         && data.isLatest is bool;
     }
 
+    // Doctor APK releases. The binary itself lives in the Cloudflare Worker KV
+    // store; this document only holds metadata and the private storage key.
+    function validDoctorAppRelease() {
+      let data = request.resource.data;
+      return requiredString(data.versionName, 40)
+        && data.get('versionCode', 0) is int
+        && data.get('versionCode', 0) >= 1
+        && data.get('versionCode', 0) <= 2000000000
+        && data.get('fileSizeBytes', 0) is int
+        && data.get('fileSizeBytes', 0) > 0
+        && data.get('fileSizeBytes', 0) <= 26214400
+        && requiredString(data.assetKey, 300)
+        && data.assetKey.matches('^doctor-app/apk/[A-Za-z0-9_-]+/.+$')
+        && optionalString(data.get('fileName', ''), 200)
+        && optionalString(data.get('sha256', ''), 64)
+        && data.get('minSdk', 0) is int
+        && data.get('minSdk', 0) >= 0
+        && data.get('minSdk', 0) <= 40
+        && optionalString(data.get('notesBn', ''), 4000)
+        && optionalString(data.get('notesEn', ''), 4000)
+        && (data.get('releaseDate', null) == null || data.releaseDate is timestamp)
+        && data.published is bool;
+    }
+
     function validSiteSetting() {
       let data = request.resource.data;
       return data.isPublic is bool
@@ -622,6 +646,18 @@ service cloud.firestore {
         && validUpdate('appReleases', releaseId);
       // Only content administrators can permanently remove a release.
       allow delete: if canManageContent();
+    }
+
+    match /doctorAppReleases/{releaseId} {
+      // Visitors can only ever read a release that is published right now.
+      allow read: if resource.data.published == true || canManageContent();
+      allow create: if canManageContent() && validDoctorAppRelease()
+        && validCreate('doctorAppReleases', releaseId);
+      allow update: if canManageContent() && validDoctorAppRelease()
+        && validUpdate('doctorAppReleases', releaseId);
+      // The stored APK is kept so an earlier release can be restored by
+      // republishing it. Releases are unpublished, never silently deleted.
+      allow delete: if false;
     }
 
     match /siteSettings/{settingId} {
@@ -1311,7 +1347,7 @@ service cloud.firestore {
             'wellnessActivities', 'banners', 'faqs', 'appSettings',
             'notificationSends', 'medicines', 'pharmacyPartners', 'orders',
             'paymentRecords', 'articles', 'resources', 'categories', 'videoContent',
-            'appReleases', 'siteSettings', 'audioSeries', 'audioEpisodes',
+            'appReleases', 'doctorAppReleases', 'siteSettings', 'audioSeries', 'audioEpisodes',
             'audioPlaylists'
           ]
           && requiredString(targetId, 128)

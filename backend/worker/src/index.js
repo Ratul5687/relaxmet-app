@@ -17,6 +17,7 @@ import {
   SUPPORTED_GEMINI_MODELS,
 } from './gemini.js';
 import { buildStreamResponse, resolveEpisodeAccess } from './media.js';
+import { serveDoctorApk, storeDoctorApk } from './doctor_app.js';
 import {
   deleteMedia,
   listMedia,
@@ -1000,6 +1001,14 @@ export default {
         }
         case 'GET /v1/media/file':
           return await serveMedia(env, request, url);
+        // ---------------------------------------------------- Doctor APK releases
+        case 'POST /v1/doctor-app/upload': {
+          const user = await requireMediaAdmin(env, request);
+          return json(await storeDoctorApk(env, request, user, url));
+        }
+        case 'GET /v1/doctor-app/download':
+        case 'HEAD /v1/doctor-app/download':
+          return await serveDoctorApk(env, request, url);
         case 'POST /v1/ai/admin/dashboard':
           await requireAdmin(env, request);
           return json(await adminDashboard(env));

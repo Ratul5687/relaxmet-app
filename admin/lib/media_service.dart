@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import 'content_schema.dart';
 
-enum MediaKind { image, audio, video, document }
+enum MediaKind { image, audio, video, document, apk }
 
 @immutable
 class PickedMedia {
@@ -139,6 +139,15 @@ abstract final class MediaValidation {
         'xls': 'application/vnd.ms-excel',
         'xlsx':
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    ),
+    // Doctor App installer. The Worker stores it privately and only serves it
+    // while the matching release document is published.
+    MediaKind.apk: _MediaRule(
+      maxBytes: 24 * 1024 * 1024,
+      extensions: <String>['apk'],
+      contentTypes: <String, String>{
+        'apk': 'application/vnd.android.package-archive',
       },
     ),
   };

@@ -50,4 +50,6 @@ relaxmet-github-*.png
 backend/firebase/website/
 backend/firebase/public/
 backend/firebase/admin/
+backend/firebase/doctor-site/
+.tmp-doctor-apk/
 .trae-html-share-packages/

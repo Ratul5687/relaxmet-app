@@ -11,6 +11,7 @@ import 'content_page.dart';
 import 'content_studio_page.dart';
 import 'content_schema.dart';
 import 'dashboard_page.dart';
+import 'doctor_app_publishing_page.dart';
 import 'doctors_page.dart';
 
 class AdminShell extends StatefulWidget {
@@ -27,6 +28,7 @@ class _AdminShellState extends State<AdminShell> {
     'content-studio': 'Content Studio',
     'appointments-board': 'Appointments board',
     'doctors-board': 'Doctors',
+    'doctor-app-publishing': 'Doctor App Publishing',
     'ai-companion-settings': 'AI Companion Settings',
   };
 
@@ -54,6 +56,7 @@ class _AdminShellState extends State<AdminShell> {
       'content-studio' => const ContentStudioPage(),
       'appointments-board' => const AppointmentsPage(),
       'doctors-board' => const DoctorsPage(),
+      'doctor-app-publishing' => const DoctorAppPublishingPage(),
       'ai-companion-settings' => const AiCompanionSettingsPage(),
       _ =>
         selectedSchema == null
@@ -171,12 +174,16 @@ class _AdminShellState extends State<AdminShell> {
         roles.contains(AdminRole.superAdmin) ||
         roles.contains(AdminRole.professionalVerifier) ||
         roles.contains(AdminRole.contentAdmin);
+    final canPublishDoctorApp =
+        roles.contains(AdminRole.superAdmin) ||
+        roles.contains(AdminRole.contentAdmin);
     return [
       if (roles.contains(AdminRole.superAdmin) ||
           roles.contains(AdminRole.contentAdmin))
         'content-studio',
       if (canOperateAppointments) 'appointments-board',
       if (canOperateDoctors) 'doctors-board',
+      if (canPublishDoctorApp) 'doctor-app-publishing',
       if (roles.contains(AdminRole.superAdmin)) 'ai-companion-settings',
     ];
   }
@@ -242,12 +249,14 @@ class _NavigationPanel extends StatelessWidget {
                   title: switch (id) {
                     'content-studio' => 'Content Studio',
                     'appointments-board' => 'Appointments board',
+                    'doctor-app-publishing' => 'Doctor App Publishing',
                     'ai-companion-settings' => 'AI Companion Settings',
                     _ => 'Doctors',
                   },
                   icon: switch (id) {
                     'content-studio' => Icons.auto_awesome_mosaic_outlined,
                     'appointments-board' => Icons.event_note_outlined,
+                    'doctor-app-publishing' => Icons.system_update_alt_rounded,
                     'ai-companion-settings' => Icons.smart_toy_outlined,
                     _ => Icons.medical_services_outlined,
                   },
