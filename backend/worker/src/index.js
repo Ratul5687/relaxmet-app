@@ -1000,10 +1000,22 @@ export default {
         case 'GET /health':
           return json({ status: 'ok', service: 'relaxmet-ai', version: 1 });
         case 'GET /v1/push/health': {
-          // Tells the team whether the appointment sweep is running. It holds a
-          // timestamp only, so it is safe to publish.
-          const lastSweepAt = env.MEDIA ? await env.MEDIA.get('health/push-sweep') : null;
-          return json({ lastSweepAt });
+          // Tells the team whether the appointment sweep is running. It holds
+          // timestamps and counters only, so it is safe to publish.
+          if (!env.MEDIA) return json({ lastSweepAt: null });
+          const [lastSweepAt, lastAttemptAt, lastError, lastResult] = await Promise.all([
+            env.MEDIA.get('health/push-sweep'),
+            env.MEDIA.get('health/push-sweep-attempt'),
+            env.MEDIA.get('health/push-sweep-error'),
+            env.MEDIA.get('health/push-sweep-result'),
+          ]);
+          let result = null;
+          try {
+            result = lastResult ? JSON.parse(lastResult) : null;
+          } catch {
+            result = null;
+          }
+          return json({ lastSweepAt, lastAttemptAt, lastError, result });
         }
         case 'POST /v1/ai/status':
           return json(await statusHandler(env, request));
@@ -1117,17 +1129,28 @@ export default {
   // sweep. This is the Cloud Functions replacement on the free plan.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      sweepAppointmentNotifications(env)
-        .then(async () => {
-          // Proof that the schedule actually fires; read back through
-          // GET /v1/push/health. A sweep that throws leaves the old stamp.
-          if (env.MEDIA) {
-            await env.MEDIA.put('health/push-sweep', new Date().toISOString());
-          }
-        })
-        .catch((error) => {
+      (async () => {
+        if (!env.MEDIA) return;
+        // Proof that the schedule fires, plus the outcome, readable through
+        // GET /v1/push/health.
+        await env.MEDIA.put('health/push-sweep-attempt', new Date().toISOString()).catch(
+          () => {},
+        );
+        try {
+          const result = await sweepAppointmentNotifications(env);
+          await env.MEDIA.put('health/push-sweep', new Date().toISOString()).catch(() => {});
+          await env.MEDIA.put('health/push-sweep-result', JSON.stringify(result)).catch(
+            () => {},
+          );
+          await env.MEDIA.delete('health/push-sweep-error').catch(() => {});
+        } catch (error) {
           console.error('appointment notification sweep failed', error?.message || error);
-        }),
+          await env.MEDIA.put(
+            'health/push-sweep-error',
+            String(error?.stack || error?.message || error).slice(0, 500),
+          ).catch(() => {});
+        }
+      })(),
     );
   },
 };

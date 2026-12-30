@@ -184,7 +184,8 @@ export async function pushAppointmentToDoctor(env, appointmentId) {
  */
 export async function sweepAppointmentNotifications(env) {
   const statuses = [...DOCTOR_ALERT_STATUSES, ...PATIENT_ALERT_STATUSES];
-  const records = await runQuery(env, 'appointments', {
+  // The collection is named in `from`; the parent must stay the database root.
+  const records = await runQuery(env, null, {
     from: [{ collectionId: 'appointments' }],
     where: {
       fieldFilter: {
