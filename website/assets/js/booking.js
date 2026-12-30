@@ -105,11 +105,18 @@ export class BookingError extends Error {
 // Reserves the slot and creates the appointment in one atomic commit. This is
 // what makes double booking impossible: the slot only flips to reserved when
 // the appointment that points at it lands in the same transaction.
+//
+// `reference` is optional. With a reference the appointment starts as a
+// submitted payment (the original behaviour); without one it starts as
+// PAYMENT_PENDING/unpaid, which is what the public site uses while no payment
+// method is configured. The patient can add a reference later through
+// submitPaymentReference().
 export async function bookAppointment({ doctor, slot, user, patientName, patientContact, method, note, reference }) {
   const { doc, runTransaction, serverTimestamp, Timestamp } = firestore();
   const appointmentRef = doc(firebaseState.db, 'appointments');
   const slotRef = doc(firebaseState.db, 'availabilitySlots', slot.id);
   const reservedUntil = Timestamp.fromDate(new Date(Date.now() + 15 * 60 * 1000));
+  const paymentReference = typeof reference === 'string' ? reference.trim() : '';
   const payload = {
     userId: user.uid,
     createdBy: user.uid,
@@ -117,16 +124,17 @@ export async function bookAppointment({ doctor, slot, user, patientName, patient
     doctorUserId: doctor.userId,
     slotId: slot.id,
     scheduledAt: slot.startAt,
-    status: 'PAYMENT_RECEIVED',
+    status: paymentReference ? 'PAYMENT_RECEIVED' : 'PAYMENT_PENDING',
     patientName: patientName.trim(),
     patientContact: patientContact.trim(),
     patientNote: (note || '').trim(),
     consultationMethod: method,
     feeCents: Number(doctor.consultationFeeCents) || 0,
     currency: doctor.currency || 'BDT',
-    paymentStatus: 'submitted',
-    paymentReference: reference.trim(),
-    paymentSubmittedAt: serverTimestamp(),
+    paymentStatus: paymentReference ? 'submitted' : 'unpaid',
+    ...(paymentReference
+      ? { paymentReference, paymentSubmittedAt: serverTimestamp() }
+      : {}),
     createdAt: serverTimestamp(),
   };
   await runTransaction(firebaseState.db, async (transaction) => {
@@ -142,6 +150,24 @@ export async function bookAppointment({ doctor, slot, user, patientName, patient
     });
   });
   return appointmentRef.id;
+}
+
+// The only appointment update the security rules allow a patient is
+// PAYMENT_PENDING -> PAYMENT_RECEIVED with a reference, and only those four
+// fields may change. Anything else stays with the admin console.
+export async function submitPaymentReference(appointment, reference) {
+  if (!appointment?.id) throw new BookingError('appointment-missing');
+  const value = typeof reference === 'string' ? reference.trim() : '';
+  if (!value) throw new BookingError('reference-required');
+  if (value.length > 120) throw new BookingError('reference-too-long');
+  if (appointment.status !== 'PAYMENT_PENDING') throw new BookingError('not-payment-pending');
+  const { doc, updateDoc, serverTimestamp } = firestore();
+  await updateDoc(doc(firebaseState.db, 'appointments', appointment.id), {
+    status: 'PAYMENT_RECEIVED',
+    paymentStatus: 'submitted',
+    paymentReference: value,
+    paymentSubmittedAt: serverTimestamp(),
+  });
 }
 
 export function watchMyAppointments(uid, onChange, onError) {
