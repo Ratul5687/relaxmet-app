@@ -20,9 +20,9 @@ class DoctorProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bengali = Localizations.localeOf(context).languageCode == 'bn';
-    final openSlots =
-        slots.where((slot) => slot.startAt.isAfter(DateTime.now())).toList()
-          ..sort((a, b) => a.startAt.compareTo(b.startAt));
+    // The parser already drops inactive, booked and expired slots.
+    final openSlots = [...slots]
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
     final today = DateTime.now();
     final todaySlots = openSlots
         .where(

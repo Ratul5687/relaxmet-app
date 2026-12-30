@@ -73,6 +73,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           children: [
             Text(
               context.tr('ডাক্তার', 'Doctors'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -84,6 +86,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 'যাচাইকৃত বিশেষজ্ঞের পরামর্শ',
                 'Consultation with verified specialists',
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w500,
@@ -132,10 +136,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     List<RemoteAvailabilitySlot> slots,
     String doctorId,
   ) {
-    final now = DateTime.now();
-    final items = slots
-        .where((slot) => slot.doctorId == doctorId && slot.startAt.isAfter(now))
-        .toList()
+    // The parser already rejects inactive, booked and past slots, so this only
+    // groups the doctor's own open times.
+    final items = slots.where((slot) => slot.doctorId == doctorId).toList()
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
     return items;
   }
@@ -198,7 +201,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
             const SizedBox(height: 6),
             SizedBox(
-              height: 92,
+              height: 116,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: specialties.length,
@@ -349,59 +352,71 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    key: const Key('doctor-hero-book'),
-                    onPressed: () => setState(() => _tab = 1),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: DoctorColors.tealDeep,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final find = SizedBox(
+                height: 44,
+                child: FilledButton(
+                  key: const Key('doctor-hero-book'),
+                  onPressed: () => setState(() => _tab = 1),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: DoctorColors.tealDeep,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(context.tr('ডাক্তার খুঁজুন', 'Find a doctor')),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 44,
-                  child: OutlinedButton(
-                    key: const Key('doctor-hero-online'),
-                    onPressed: () => setState(() {
-                      _onlineOnly = true;
-                      _tab = 1;
-                    }),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.55),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: Text(
-                      context.tr('অনলাইন পরামর্শ', 'Online consultation'),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  child: Text(context.tr('ডাক্তার খুঁজুন', 'Find a doctor')),
                 ),
-              ),
-            ],
+              );
+              final online = SizedBox(
+                height: 44,
+                child: OutlinedButton(
+                  key: const Key('doctor-hero-online'),
+                  onPressed: () => setState(() {
+                    _onlineOnly = true;
+                    _tab = 1;
+                  }),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.55),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text(
+                    context.tr('অনলাইন পরামর্শ', 'Online consultation'),
+                  ),
+                ),
+              );
+              // A 320dp phone cannot fit two labelled buttons side by side.
+              if (constraints.maxWidth < 320) {
+                return Column(
+                  children: [
+                    find,
+                    const SizedBox(height: 8),
+                    online,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: find),
+                  const SizedBox(width: 10),
+                  Expanded(child: online),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -432,9 +447,16 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             children: [
               const Icon(Icons.search_rounded, size: 19, color: DoctorColors.muted),
               const SizedBox(width: 9),
-              Text(
-                context.tr('ডাক্তার বা বিশেষত্ব খুঁজুন...', 'Search doctor or specialty...'),
-                style: const TextStyle(fontSize: 11.5, color: DoctorColors.muted),
+              Expanded(
+                child: Text(
+                  context.tr(
+                    'ডাক্তার বা বিশেষত্ব খুঁজুন...',
+                    'Search doctor or specialty...',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, color: DoctorColors.muted),
+                ),
               ),
             ],
           ),
@@ -705,33 +727,37 @@ class _SpecialtyCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: 30,
+                height: 30,
                 decoration: const BoxDecoration(
                   color: DoctorColors.tealSoft,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   doctorSpecialtyIcon(iconLabel),
-                  size: 17,
+                  size: 16,
                   color: DoctorColors.teal,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: DoctorColors.ink,
+              const SizedBox(height: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: DoctorColors.ink,
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 bengali ? '$count জন ডাক্তার' : '$count doctors',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 9.5, color: DoctorColors.muted),
               ),
             ],
@@ -793,6 +819,9 @@ class _BottomNav extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           items[position].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: position == index
