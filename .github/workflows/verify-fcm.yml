@@ -1,0 +1,43 @@
+# Verifies that Firebase Cloud Messaging can be used by this project.
+#
+# Appointment push notifications depend on three things that can only be proven
+# from the server side: the service account may send messages, the FCM API is
+# enabled, and the project responds with the expected "unregistered" answer for
+# a token that no device owns. A phone is still needed to see the notification
+# appear, but a failure here guarantees push is broken.
+name: Verify FCM delivery path
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, demo/phase2-series]
+    paths:
+      - "scripts/verify_fcm.mjs"
+      - ".github/workflows/verify-fcm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Materialize Google credentials outside the repository checkout
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Probe the FCM send path
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_PROJECT: monerbondhu-wellness
+        run: node scripts/verify_fcm.mjs
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
