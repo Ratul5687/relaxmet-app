@@ -160,7 +160,7 @@ service cloud.firestore {
         'verificationStatus', 'verified', 'isPublic', 'verifiedBy', 'verifiedAt',
         'subSpecialtyBn', 'subSpecialtyEn', 'hospitalBn', 'hospitalEn',
         'languages', 'onlineStatus', 'consultationDurationMinutes',
-        'active',
+        'active', 'email',
         'reviewedAt', 'auditId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
       ]);
     }
@@ -195,6 +195,9 @@ service cloud.firestore {
         && optionalString(data.get('subSpecialtyEn', ''), 200)
         && optionalString(data.get('hospitalBn', ''), 200)
         && optionalString(data.get('hospitalEn', ''), 200)
+        // Contact address shown to the verifier so a registration request can
+        // be matched to the Firebase Auth account that created it.
+        && optionalString(data.get('email', ''), 200)
         && data.get('languages', []) is list
         && data.get('languages', []).size() <= 8
         && (!data.keys().hasAny(['onlineStatus'])
@@ -990,10 +993,16 @@ service cloud.firestore {
     }
 
     match /professionals/{professionalId} {
-      allow get: if (isPublicProfessional(resource.data)
+      // Ownership is checked against the document id, not `resource.data`.
+      // A signed-in doctor who has not created their profile yet must be able
+      // to read their own (missing) document and get `null` back; dereferencing
+      // `resource.data` here made Firestore fail the rule evaluation for
+      // non-existent documents and returned permission-denied instead.
+      allow get: if isOwner(professionalId)
+        || (resource != null
+          && isPublicProfessional(resource.data)
           && resource.data.verifiedBy is string
           && resource.data.verifiedAt is timestamp)
-        || isOwner(resource.data.userId)
         || canVerifyProfessionals()
         || canManageContent();
       allow list: if isPublicProfessional(resource.data)

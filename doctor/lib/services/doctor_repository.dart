@@ -28,9 +28,13 @@ class DoctorRepository {
     });
   }
 
-  Future<void> createProfile(DoctorProfile profile) {
+  Future<void> createProfile(DoctorProfile profile, {String email = ''}) {
+    final cleanEmail = email.trim();
     return _professionals.doc(profile.userId).set(<String, dynamic>{
       ...profile.toMap(),
+      // Shown to the verifier so a request can be matched to the signed-in
+      // Firebase Auth account. Allowed by validProfessionalKeys().
+      if (cleanEmail.isNotEmpty) 'email': cleanEmail,
       'createdAt': FieldValue.serverTimestamp(),
       'createdBy': profile.userId,
       'updatedAt': FieldValue.serverTimestamp(),

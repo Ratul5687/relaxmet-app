@@ -71,7 +71,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const DoctorWordmark(fontSize: 19),
+        title: const DoctorLogoLockup(height: 24),
         actions: [
           IconButton(
             tooltip: 'লগআউট',

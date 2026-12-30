@@ -4,6 +4,7 @@ import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
 import '../theme.dart';
+import '../widgets/doctor_logo.dart';
 import '../widgets/section_card.dart';
 
 /// Full-page profile editor used from the pending/rejected status screen.
@@ -174,6 +175,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
             SectionCard(
               child: Row(
                 children: [
+                  const DoctorLogoMark(size: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -39,6 +39,11 @@ class DoctorAuth {
   Future<void> signOut() => _auth.signOut();
 }
 
+/// True when a registration attempt hit an account that already exists, which
+/// means the doctor should sign in instead of creating a second account.
+bool isEmailAlreadyInUse(Object error) =>
+    error is FirebaseAuthException && error.code == 'email-already-in-use';
+
 /// Bangla-first messages for the failures a doctor can actually hit.
 String authErrorMessage(Object error) {
   if (error is FirebaseAuthException) {
@@ -71,10 +76,13 @@ String authErrorMessage(Object error) {
 String dataErrorMessage(Object error) {
   final text = error.toString();
   if (text.contains('permission-denied')) {
-    return 'এই তথ্য সংরক্ষণের অনুমতি নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।';
+    return 'এই তথ্য সংরক্ষণ বা পড়ার অনুমতি নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।';
   }
   if (text.contains('unavailable') || text.contains('network')) {
     return 'সার্ভারে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';
+  }
+  if (text.contains('failed-precondition')) {
+    return 'সার্ভারে প্রয়োজনীয় ইনডেক্স নেই। অ্যাডমিনকে রিপোর্ট করুন।';
   }
   return 'তথ্য সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।';
 }

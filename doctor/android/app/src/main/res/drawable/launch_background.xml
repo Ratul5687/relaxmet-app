@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Neutral launch background; replaced together with the final brand logo. -->
+<!-- RelaxMet Doctor launch screen: the approved brand symbol on the cream field. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/doctor_cream" />
+    <item>
+        <bitmap android:src="@drawable/doctor_splash_mark" android:gravity="center" />
+    </item>
 </layer-list>

@@ -215,9 +215,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     });
 
     try {
-      await widget.repository.createProfile(_buildProfile());
+      await widget.repository.createProfile(
+        _buildProfile(),
+        email: DoctorAuth().currentUser?.email ?? '',
+      );
 
-      var credentialFailed = false;
+      Object? credentialError;
       try {
         final credential = DoctorCredential.withDocument(
           userId: widget.userId,
@@ -228,21 +231,24 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           bytes: _documentBytes!,
         );
         if (credential == null) {
-          credentialFailed = true;
+          credentialError = 'ফাইলটি গ্রহণ করা যায়নি।';
         } else {
           await widget.repository.submitCredential(credential);
         }
-      } catch (_) {
-        credentialFailed = true;
+      } catch (error) {
+        credentialError = error;
       }
 
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            credentialFailed
-                ? 'প্রোফাইল জমা হয়েছে, তবে BMDC কাগজপত্র সংরক্ষণ হয়নি। অবস্থা পর্দা থেকে আবার পাঠান।'
-                : 'আবেদন জমা হয়েছে। অ্যাডমিন যাচাইয়ের পর প্রোফাইল প্রকাশিত হবে।',
+            credentialError == null
+                ? 'আবেদন জমা হয়েছে। অ্যাডমিন যাচাইয়ের পর প্রোফাইল প্রকাশিত হবে।'
+                : 'প্রোফাইল জমা হয়েছে, তবে BMDC কাগজপত্র সংরক্ষণ হয়নি '
+                      '(${dataErrorMessage(credentialError)})। '
+                      'অবস্থা পর্দা থেকে আবার পাঠান।',
           ),
+          duration: const Duration(seconds: 6),
         ),
       );
     } catch (error) {

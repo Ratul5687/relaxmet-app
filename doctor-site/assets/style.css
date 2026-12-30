@@ -58,9 +58,18 @@ p { margin: 0 0 12px; }
   color: var(--navy);
   font-weight: 700;
   font-size: 1.05rem;
+  min-width: 0;
 }
 
 .brand img { border-radius: 10px; display: block; }
+
+/* Approved RelaxMet Doctor lockup: transparent PNG, navy wordmark on cream. */
+.brand .brand-logo {
+  height: clamp(26px, 6vw, 34px);
+  width: auto;
+  border-radius: 0;
+}
+
 .brand-name strong { color: var(--teal); font-weight: 700; }
 
 .badge {

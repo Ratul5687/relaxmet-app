@@ -56,9 +56,17 @@ class _AuthScreenState extends State<AuthScreen> {
       // On success the auth gate replaces this screen, so nothing else to do.
     } catch (error) {
       if (!mounted) return;
+      // An existing account must never dead-end on "already exists": switch to
+      // the sign-in form with the address already filled in.
+      final alreadyRegistered =
+          _mode == AuthMode.register && isEmailAlreadyInUse(error);
       setState(() {
         _busy = false;
-        _error = authErrorMessage(error);
+        if (alreadyRegistered) _mode = AuthMode.signIn;
+        _error = alreadyRegistered
+            ? 'এই ইমেইলে আগেই অ্যাকাউন্ট তৈরি হয়েছে। এখন পাসওয়ার্ড দিয়ে লগইন করুন। '
+                  'পাসওয়ার্ড মনে না থাকলে "পাসওয়ার্ড ভুলে গেছেন?" চাপুন।'
+            : authErrorMessage(error);
       });
     }
   }
@@ -123,13 +131,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(
-                      child: DoctorLogoPlaceholder(size: 84, showCaption: true),
-                    ),
-                    const SizedBox(height: 18),
-                    const Center(
-                      child: DoctorWordmark(fontSize: 25, align: TextAlign.center),
-                    ),
+                    const Center(child: DoctorLogoStacked(width: 236)),
                     const SizedBox(height: 6),
                     const Center(
                       child: Text(

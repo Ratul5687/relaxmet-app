@@ -72,9 +72,7 @@ class ConfigurationScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const DoctorLogoPlaceholder(size: 92),
-                  const SizedBox(height: 20),
-                  const DoctorWordmark(fontSize: 22, align: TextAlign.center),
+                  const DoctorLogoStacked(width: 220),
                   const SizedBox(height: 22),
                   SectionCard(
                     child: Column(

@@ -15,9 +15,8 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const DoctorLogoPlaceholder(size: 104, showCaption: true),
+            const DoctorLogoStacked(width: 248),
             const SizedBox(height: 22),
-            const DoctorWordmark(fontSize: 24, align: TextAlign.center),
             const SizedBox(height: 12),
             Text(
               message,

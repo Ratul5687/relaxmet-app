@@ -1,7 +1,10 @@
 // Doctor management for authorised admin roles: verification, activation and
 // availability. Full profile copy and photo upload stay in the Professionals
 // section; this page owns the operational switches.
-// ignore: deprecated_member_use
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +14,7 @@ import 'appointments_page.dart' show formatAdminDateTime, formatMoney;
 import 'auth.dart';
 import 'booking_repository.dart';
 import 'content_schema.dart';
+import 'evidence_open.dart';
 
 class DoctorsPage extends StatefulWidget {
   const DoctorsPage({super.key});
@@ -173,6 +177,9 @@ class _DoctorCard extends StatelessWidget {
                   linked ? 'Account: ${doctor.text('userId')}' : 'Account: not linked',
                   style: TextStyle(color: linked ? AdminColors.ink : AdminColors.coral),
                 ),
+                Text(
+                  'Email: ${doctor.text('email').isEmpty ? '—' : doctor.text('email')}',
+                ),
               ],
             ),
             if (verified && doctor.flag('isPublic')) ...[
@@ -223,6 +230,19 @@ class _DoctorCard extends StatelessWidget {
                     builder: (_) => _DoctorEditDialog(doctor: doctor, roles: roles),
                   ),
                   child: const Text('Edit fee & account'),
+                ),
+                OutlinedButton.icon(
+                  key: Key('doctor-bmdc-${doctor.id}'),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _CredentialReviewDialog(
+                      doctor: doctor,
+                      canVerify: canVerify,
+                      active: active,
+                    ),
+                  ),
+                  icon: const Icon(Icons.badge_outlined, size: 18),
+                  label: const Text('BMDC evidence'),
                 ),
                 OutlinedButton(
                   key: Key('doctor-slots-${doctor.id}'),
@@ -548,5 +568,235 @@ class _SlotDialog extends StatelessWidget {
         );
       }
     }
+  }
+}
+
+/// Shows the registration request exactly as the doctor submitted it: contact
+/// address, professional details, BMDC number and the uploaded certificate.
+/// Approval and rejection stay limited to the verifier roles and are written by
+/// the same audited repository call the doctor card uses.
+class _CredentialReviewDialog extends StatefulWidget {
+  const _CredentialReviewDialog({
+    required this.doctor,
+    required this.canVerify,
+    required this.active,
+  });
+
+  final BookingRecord doctor;
+  final bool canVerify;
+  final bool active;
+
+  @override
+  State<_CredentialReviewDialog> createState() => _CredentialReviewDialogState();
+}
+
+class _CredentialReviewDialogState extends State<_CredentialReviewDialog> {
+  late Future<DocumentSnapshot<Map<String, dynamic>>> _credential;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _credential = FirebaseFirestore.instance
+        .collection('doctorCredentials')
+        .doc(widget.doctor.id)
+        .get();
+  }
+
+  Future<void> _decide(String status) async {
+    final actorUid = context.read<AdminSession>().account?.uid;
+    if (actorUid == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => _busy = true);
+    try {
+      await context.read<BookingRepository>().setProfessionalState(
+            professional: widget.doctor,
+            actorUid: actorUid,
+            verificationStatus: status,
+            active: status == 'verified' ? widget.active : false,
+          );
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            status == 'verified'
+                ? 'Doctor verified and published.'
+                : 'Doctor application rejected.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('Update failed: $error')));
+    }
+  }
+
+  Widget _row(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 170,
+            child: Text(label, style: const TextStyle(color: AdminColors.muted, fontSize: 12)),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '—' : value,
+              style: const TextStyle(color: AdminColors.ink, fontSize: 13, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _evidence(Map<String, dynamic> data) {
+    final encoded = data['documentData'] is String ? data['documentData'] as String : '';
+    final type = data['documentType'] is String ? data['documentType'] as String : '';
+    final name = data['documentName'] is String ? data['documentName'] as String : '';
+    final size = data['documentSizeBytes'] is int ? data['documentSizeBytes'] as int : 0;
+    if (encoded.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'No certificate uploaded yet.',
+          style: TextStyle(color: AdminColors.coral, fontSize: 13),
+        ),
+      );
+    }
+    Uint8List bytes;
+    try {
+      bytes = base64Decode(encoded);
+    } catch (_) {
+      bytes = Uint8List(0);
+    }
+    final isImage = type == 'image/jpeg' || type == 'image/png';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 6),
+        Text(
+          '$name · ${type.isEmpty ? 'unknown type' : type} · ${(size / 1024).toStringAsFixed(0)} KB',
+          style: const TextStyle(color: AdminColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        if (isImage && bytes.isNotEmpty)
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 320),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AdminColors.muted.withValues(alpha: 0.3)),
+            ),
+            padding: const EdgeInsets.all(6),
+            child: Image.memory(bytes, fit: BoxFit.contain),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: bytes.isEmpty
+              ? null
+              : () => openEvidenceBytes(
+                    bytes: bytes,
+                    mimeType: type.isEmpty ? 'application/octet-stream' : type,
+                    fileName: name,
+                  ),
+          icon: const Icon(Icons.open_in_new, size: 18),
+          label: Text(isImage ? 'Open certificate in a new tab' : 'Open certificate (PDF)'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final doctor = widget.doctor;
+    final status = doctor.text('verificationStatus');
+    return AlertDialog(
+      title: Text('BMDC verification · ${doctor.text('nameBn')}'),
+      content: SizedBox(
+        width: 620,
+        height: 600,
+        child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          future: _credential,
+          builder: (context, snapshot) {
+            final data = snapshot.data?.data();
+            return ListView(
+              children: [
+                _row('Name', doctor.text('nameBn')),
+                _row('Name (English)', doctor.text('nameEn')),
+                _row('Email', doctor.text('email')),
+                _row('Account UID', doctor.text('userId')),
+                _row('Specialty', doctor.text('specialtyBn')),
+                _row('Hospital', doctor.text('hospitalBn')),
+                _row('Experience', '${doctor.number('experienceYears')} years'),
+                _row(
+                  'Consultation fee',
+                  formatMoney(doctor.number('consultationFeeCents'), doctor.text('currency')),
+                ),
+                _row('Status', status),
+                const Divider(height: 24),
+                const Text(
+                  'BMDC record',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: LinearProgressIndicator(minHeight: 3),
+                  )
+                else if (snapshot.hasError)
+                  Text(
+                    'The credential record could not be read: ${snapshot.error}',
+                    style: const TextStyle(color: AdminColors.coral, fontSize: 13),
+                  )
+                else if (data == null)
+                  const Text(
+                    'No BMDC document submitted yet.',
+                    style: TextStyle(color: AdminColors.coral, fontSize: 13),
+                  )
+                else ...[
+                  _row('BMDC number', data['bmdcNumber'] is String ? data['bmdcNumber'] as String : ''),
+                  _row(
+                    'Council',
+                    data['bmdcCouncil'] is String ? data['bmdcCouncil'] as String : '',
+                  ),
+                  _row(
+                    'Name on certificate',
+                    data['fullNameOnCertificate'] is String
+                        ? data['fullNameOnCertificate'] as String
+                        : '',
+                  ),
+                  _evidence(data),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+        if (widget.canVerify) ...[
+          OutlinedButton(
+            key: const Key('bmdc-review-reject'),
+            onPressed: _busy ? null : () => _decide('rejected'),
+            child: const Text('Reject application'),
+          ),
+          FilledButton(
+            key: const Key('bmdc-review-approve'),
+            onPressed: _busy ? null : () => _decide('verified'),
+            child: Text(_busy ? 'Saving…' : 'Verify & publish'),
+          ),
+        ],
+      ],
+    );
   }
 }

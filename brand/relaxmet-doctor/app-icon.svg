@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RelaxMet Doctor app icon">
+  <defs>
+    <linearGradient id="rmField" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A2740"/>
+      <stop offset="0.55" stop-color="#0B3F43"/>
+      <stop offset="1" stop-color="#0B4F45"/>
+    </linearGradient>
+    <linearGradient id="rmOrbitIcon" x1="96" y1="100" x2="424" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8BF0D2"/>
+      <stop offset="0.5" stop-color="#4FE3B0"/>
+      <stop offset="1" stop-color="#2FB34A"/>
+    </linearGradient>
+    <linearGradient id="rmLeafIcon" x1="351.13" y1="144.63" x2="398.0771562785891" y2="56.335240714107314" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6EEFC4"/>
+      <stop offset="1" stop-color="#2FB34A"/>
+    </linearGradient>
+  </defs>
+  <defs><clipPath id="rmClip"><rect width="512" height="512" rx="112"/></clipPath></defs>
+  <g clip-path="url(#rmClip)">
+    <rect width="512" height="512" rx="112" fill="url(#rmField)"/>
+  </g>
+  
+    <path d="M 351.13 144.63 Q 405.84 121.62 398.08 56.34 Q 339.62 86.41 351.13 144.63 Z" fill="url(#rmLeafIcon)"/>
+    <circle cx="256" cy="258" r="146" fill="none" stroke="url(#rmOrbitIcon)" stroke-width="40"/>
+    <path d="M 245 182 H 267 Q 281 182 281 196 V 221 Q 281 235 267 235 H 320 Q 334 235 334 249 V 271 Q 334 285 320 285 H 267 Q 281 285 281 299 V 324 Q 281 338 267 338 H 245 Q 231 338 231 324 V 299 Q 231 285 245 285 H 192 Q 178 285 178 271 V 249 Q 178 235 192 235 H 245 Q 231 235 231 249 V 196 Q 231 182 245 182 Z" fill="#FFFFFF"/>
+    <circle cx="256" cy="260" r="15" fill="#0B4F45"/>
+    <circle cx="256" cy="260" r="8.5" fill="#E8B23A"/>
+</svg>
