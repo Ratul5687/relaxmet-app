@@ -173,7 +173,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                     !snapshot.hasData) {
                   return const LoadingState(label: 'স্লট লোড হচ্ছে…');
                 }
-                final slots = (snapshot.data ?? const <DoctorSlot[])
+                final slots = (snapshot.data ?? const <DoctorSlot>[])
                     .where(
                       (slot) =>
                           slot.startAt.year == _selected.year &&

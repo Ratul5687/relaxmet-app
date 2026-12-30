@@ -13,6 +13,23 @@ import 'consultation_screen.dart';
 import 'patient_screen.dart';
 import 'prescription_screen.dart';
 
+/// Opens the live detail screen for [appointmentId]; used by notification taps
+/// and by every list that shows an appointment.
+void openAppointmentById(
+  BuildContext context,
+  DoctorRepository repository,
+  String appointmentId,
+) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => AppointmentDetailScreen(
+        appointmentId: appointmentId,
+        repository: repository,
+      ),
+    ),
+  );
+}
+
 /// Full appointment view with the actions the doctor is allowed to take.
 class AppointmentDetailScreen extends StatelessWidget {
   const AppointmentDetailScreen({

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/bn_format.dart';
 import '../models/appointment.dart';
 import '../models/doctor_profile.dart';
-import '../services/auth_service.dart';
 import '../services/doctor_repository.dart';
 import '../theme.dart';
 import '../widgets/app_widgets.dart';

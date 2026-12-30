@@ -10,23 +10,6 @@ import '../widgets/app_widgets.dart';
 import 'appointment_detail_screen.dart';
 import 'chat_screens.dart';
 
-/// Notification taps land here: the detail screen is opened with the live
-/// appointment stream so a deleted or reassigned record never shows stale data.
-void openAppointmentById(
-  BuildContext context,
-  DoctorRepository repository,
-  String appointmentId,
-) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => AppointmentDetailScreen(
-        appointmentId: appointmentId,
-        repository: repository,
-      ),
-    ),
-  );
-}
-
 /// All appointments assigned to the doctor, split into the three tabs the
 /// reference design uses.
 class AppointmentsScreen extends StatefulWidget {

@@ -36,7 +36,7 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     // A tapped push notification carries the appointment id; the shell opens
     // the detail screen as soon as the doctor is signed in.
-    _pushSubscription = PushService.appointmentTaps.stream.listen((id) {
+    _pushSubscription = PushService.appointmentTaps.listen((id) {
       if (!mounted || id.isEmpty) return;
       openAppointmentById(context, widget.repository, id);
     });

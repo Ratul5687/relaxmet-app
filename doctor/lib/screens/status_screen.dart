@@ -1,7 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../l10n/bn_format.dart';
 import '../models/doctor_credential.dart';
 import '../models/doctor_profile.dart';
 import '../services/auth_service.dart';
@@ -201,7 +200,7 @@ class _StatusScreenState extends State<StatusScreen> {
                       children: [
                         Row(
                           children: [
-                            const InitialsAvatar(name: profile.nameBn, size: 46),
+                            InitialsAvatar(name: profile.nameBn, size: 46),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
