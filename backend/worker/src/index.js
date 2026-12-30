@@ -311,10 +311,6 @@ async function requireMediaAdmin(env, request, { allowPharmacy = false } = {}) {
 async function requireReleasePublisher(env, request) {
   const header = request.headers.get('authorization') || '';
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
-  if (token.split('.').length === 3) {
-    // A Firebase ID token from the admin console.
-    return requireMediaAdmin(env, request);
-  }
   if (!token) throw new AiError('unauthenticated', 'Authentication is required.', 401);
 
   let accountEmail = '';
@@ -323,19 +319,21 @@ async function requireReleasePublisher(env, request) {
   } catch {
     accountEmail = '';
   }
-  if (!accountEmail) {
-    throw new AiError('setupRequired', 'SERVICE_ACCOUNT_MISSING: Publishing is not configured.', 503);
+
+  if (accountEmail) {
+    const info = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    const email = String(info?.email || '').trim();
+    if (email && email.toLowerCase() === accountEmail.toLowerCase()) {
+      return { uid: 'service-account', email };
+    }
   }
 
-  const response = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
-  );
-  const info = await response.json().catch(() => ({}));
-  const email = String(info?.email || '').trim();
-  if (!response.ok || !email || email.toLowerCase() !== accountEmail.toLowerCase()) {
-    throw new AiError('unauthenticated', 'The build token is not valid.', 401);
-  }
-  return { uid: 'service-account', email };
+  // Anything else must be a human admin session token.
+  return requireMediaAdmin(env, request);
 }
 
 // ---------------------------------------------------------------- configuration
