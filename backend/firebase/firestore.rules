@@ -87,14 +87,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/appointments/$(appointmentId)).data;
     }
 
-    function isAppointmentParty(appointmentId) {
-      return signedIn()
-        && appointmentId is string
-        && exists(/databases/$(database)/documents/appointments/$(appointmentId))
-        && (appointmentDoc(appointmentId).userId == request.auth.uid
-          || appointmentDoc(appointmentId).doctorUserId == request.auth.uid);
-    }
-
     function isDoctorAccount() {
       return signedIn()
         && exists(/databases/$(database)/documents/professionals/$(request.auth.uid));
@@ -1268,7 +1260,8 @@ service cloud.firestore {
 
     function isAppointmentParty(appointmentId) {
       let path = /databases/$(database)/documents/appointments/$(appointmentId);
-      return appointmentId is string
+      return signedIn()
+        && appointmentId is string
         && appointmentId.size() > 0
         && exists(path)
         && (get(path).data.userId == request.auth.uid

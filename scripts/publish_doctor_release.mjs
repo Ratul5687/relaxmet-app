@@ -207,11 +207,14 @@ const fields = {
   createdBy: { stringValue: `admin:${adminEmail}` },
 };
 
+// The release document is written with the service account, which is the same
+// server-side authority the Worker uses. The admin ID token is kept for the
+// APK upload because that endpoint verifies an actual admin account.
 async function firestore(method, url, body) {
   const response = await fetch(url, {
     method,
     headers: {
-      authorization: `Bearer ${idToken}`,
+      authorization: `Bearer ${accessToken}`,
       'content-type': 'application/json',
     },
     body: body ? JSON.stringify(body) : undefined,
