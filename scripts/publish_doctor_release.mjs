@@ -37,7 +37,7 @@ const notesEn = (process.env.NOTES_EN || '').trim();
 const unpublishOthers = (process.env.UNPUBLISH_OTHERS || 'true') !== 'false';
 
 function fail(message, detail) {
-  console.error(`✖ ${message}`, detail ?? '');
+  console.error(`✖ ${message}`, detail === undefined ? '' : JSON.stringify(detail));
   process.exit(1);
 }
 
@@ -50,6 +50,9 @@ const keyPath = (process.env.GOOGLE_APPLICATION_CREDENTIALS || '').trim();
 if (!keyPath) fail('GOOGLE_APPLICATION_CREDENTIALS is required.');
 
 const account = JSON.parse(await fs.readFile(keyPath, 'utf8'));
+console.log(
+  `Service account ${account.client_email} (project ${account.project_id || 'unknown'}).`,
+);
 
 function base64Url(input) {
   return Buffer.from(input)
@@ -74,6 +77,18 @@ function signJwt(payload) {
 }
 
 const now = Math.floor(Date.now() / 1000);
+
+// A custom token is only accepted by the project that owns the API key, so make
+// the two agree before signing anything.
+const apiKeyProject = await fetch(
+  `https://identitytoolkit.googleapis.com/v1/projects?key=${encodeURIComponent(apiKey)}`,
+)
+  .then((response) => (response.ok ? response.json() : null))
+  .catch(() => null);
+if (apiKeyProject?.projectId && apiKeyProject.projectId !== project) {
+  fail(`The web API key belongs to project ${apiKeyProject.projectId}, not ${project}.`);
+}
+console.log(`Web API key project: ${apiKeyProject?.projectId || 'unknown'}.`);
 
 async function serviceAccountToken() {
   const assertion = signJwt({
