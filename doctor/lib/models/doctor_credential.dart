@@ -23,7 +23,9 @@ class DoctorCredential {
   });
 
   static const defaultCouncil = 'Bangladesh Medical & Dental Council';
-  static const maxDocumentBytes = 400 * 1024;
+  // Must stay at or below the caps enforced by validDoctorCredential() in
+  // firestore.rules, otherwise a picker-accepted file is rejected on write.
+  static const maxDocumentBytes = 400000;
   static const maxDocumentDataLength = 560000;
   static const allowedDocumentTypes = <String>[
     'application/pdf',
