@@ -1,56 +1,38 @@
-# Deploys ONLY the Firestore security rules (no functions, no hosting).
-#
-# The RelaxMet project cannot deploy Cloud Functions on its current plan, and
-# the Firebase CLI refuses to deploy at all because its pre-flight Service Usage
-# check is not permitted for the deployment service account. The rules are
-# therefore published straight through the Firebase Rules API, which only needs
-# firebaserules permissions.
-#
-# One-time repository setup: secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU with
-# Firestore Admin / Firebase Rules Admin on the monerbondhu-wellness project.
-name: Deploy Firestore rules (manual)
+# Publishes backend/firebase/firestore.rules to the monerbondhu-wellness
+# project. Kept separate from Hosting so a rules change never rebuilds the
+# admin console.
+name: Deploy Firestore Rules
 
 on:
   workflow_dispatch:
-    inputs:
-      confirm:
-        description: Type DEPLOY to confirm the rules deployment
-        required: true
-        type: string
+  push:
+    branches: [main, demo/phase2-series]
+    paths:
+      - "backend/firebase/firestore.rules"
+      - ".github/workflows/deploy-firestore-rules.yml"
 
 permissions:
   contents: read
 
-concurrency:
-  group: firestore-rules-deploy
-  cancel-in-progress: false
-
 jobs:
   deploy-rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Refuse to run without explicit confirmation
-        if: inputs.confirm != 'DEPLOY'
-        run: |
-          echo "::error::Deployment not confirmed. Re-run and type DEPLOY."
-          exit 1
-
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Materialize Google credentials outside the checkout
+      - name: Materialize Google credentials outside the repository checkout
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
 
-      - name: Publish and release the Firestore rules
+      - name: Deploy Firestore security rules
         working-directory: backend/firebase
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-          FIREBASE_PROJECT: monerbondhu-wellness
-        run: node "$GITHUB_WORKSPACE/scripts/deploy_firestore_rules.mjs"
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules --project monerbondhu-wellness --non-interactive
 
       - name: Remove credentials
         if: always()
