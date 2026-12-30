@@ -999,6 +999,12 @@ export default {
         case 'GET /':
         case 'GET /health':
           return json({ status: 'ok', service: 'relaxmet-ai', version: 1 });
+        case 'GET /v1/push/health': {
+          // Tells the team whether the appointment sweep is running. It holds a
+          // timestamp only, so it is safe to publish.
+          const lastSweepAt = env.MEDIA ? await env.MEDIA.get('health/push-sweep') : null;
+          return json({ lastSweepAt });
+        }
         case 'POST /v1/ai/status':
           return json(await statusHandler(env, request));
         case 'POST /v1/ai/chat':
@@ -1111,9 +1117,17 @@ export default {
   // sweep. This is the Cloud Functions replacement on the free plan.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      sweepAppointmentNotifications(env).catch((error) => {
-        console.error('appointment notification sweep failed', error?.message || error);
-      }),
+      sweepAppointmentNotifications(env)
+        .then(async () => {
+          // Proof that the schedule actually fires; read back through
+          // GET /v1/push/health. A sweep that throws leaves the old stamp.
+          if (env.MEDIA) {
+            await env.MEDIA.put('health/push-sweep', new Date().toISOString());
+          }
+        })
+        .catch((error) => {
+          console.error('appointment notification sweep failed', error?.message || error);
+        }),
     );
   },
 };
