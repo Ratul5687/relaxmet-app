@@ -103,8 +103,7 @@ async function loadPublishedRelease() {
           value: { booleanValue: true },
         },
       },
-      orderBy: [{ field: { fieldPath: 'versionCode' }, direction: 'DESCENDING' }],
-      limit: 1,
+      limit: 20,
     },
   };
   const response = await fetch(url, {
@@ -117,14 +116,17 @@ async function loadPublishedRelease() {
     throw new Error(`Firestore query failed (${response.status}): ${text.slice(0, 160)}`);
   }
   const rows = await response.json();
+  let latest = null;
   for (const row of rows) {
-    if (row && row.document) {
-      const fields = row.document.fields || {};
-      const id = row.document.name.split('/').pop();
-      return { id, fields };
+    if (!row || !row.document) continue;
+    const fields = row.document.fields || {};
+    const id = row.document.name.split('/').pop();
+    const code = numberValue(fields.versionCode);
+    if (!latest || code > latest.versionCode) {
+      latest = { id, fields, versionCode: code };
     }
   }
-  return null;
+  return latest;
 }
 
 function render(release) {
