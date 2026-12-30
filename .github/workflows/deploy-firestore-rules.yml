@@ -42,14 +42,16 @@ jobs:
         with:
           node-version: 22
 
-      - uses: google-github-actions/auth@v2
-        id: auth
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}
+      - name: Materialize Google credentials outside the checkout
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
 
       - name: Publish and release the Firestore rules
         working-directory: backend/firebase
         env:
-          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           FIREBASE_PROJECT: monerbondhu-wellness
         run: node "$GITHUB_WORKSPACE/scripts/deploy_firestore_rules.mjs"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
