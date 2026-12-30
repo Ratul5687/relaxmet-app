@@ -11,7 +11,6 @@ import '../services/doctor_repository.dart';
 import '../theme.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/doctor_logo.dart';
-import 'auth_screen.dart';
 
 /// Four-step registration wizard: identity, professional details, BMDC
 /// evidence, review. Submitting creates the doctor's own `professionals`

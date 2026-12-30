@@ -6,6 +6,7 @@ import '../models/doctor_profile.dart';
 import '../services/doctor_repository.dart';
 import '../services/push_service.dart';
 import '../theme.dart';
+import 'appointment_detail_screen.dart';
 import 'appointments_screen.dart';
 import 'chat_screens.dart';
 import 'dashboard_screen.dart';
