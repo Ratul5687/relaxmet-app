@@ -16,7 +16,7 @@ const pages = [
   { file: 'resources.html', page: 'resources', script: 'resources', title: 'ডিজিটাল রিসোর্স লাইব্রেরি — RelaxMet', desc: 'ফ্রি PDF, ই-বুক, পড়ার নোট, গাইড, চেকলিস্ট ও টেমপ্লেট ডাউনলোড করুন।' },
   { file: 'media.html', page: 'media', script: 'media', title: 'অডিও ও ভিডিও লাইব্রেরি — RelaxMet', desc: 'অনুপ্রেরণামূলক অডিও ও শেখার ভিডিও, সরাসরি ব্রাউজারে।' },
   { file: 'search.html', page: 'search', script: 'misc', title: 'খুঁজুন — RelaxMet', desc: 'লেখা, রিসোর্স, অডিও ও ভিডিও খুঁজুন।' },
-  { file: 'doctors.html', page: 'doctors', script: 'doctors', title: 'ডাক্তার ও অ্যাপয়েন্টমেন্ট — RelaxMet', desc: 'যাচাইকৃত ডাক্তারদের প্রোফাইল দেখুন, ফাঁকা সময় বেছে নিন এবং অ্যাপয়েন্টমেন্টের অনুরোধ পাঠান।' },
+  { file: 'doctors.html', page: 'doctors', script: 'doctors', title: 'ডাক্তার ও অ্যাপয়েন্টমেন্ট — RelaxMet', desc: 'যাচাইকৃত ডাক্তারদের প্রোফাইল, আসল ফাঁকা সময় এবং পেমেন্ট যাচাইয়ের পর নিশ্চিত হওয়া অ্যাপয়েন্টমেন্ট।', styles: ['/assets/css/doctors.css'] },
   { file: 'account.html', page: 'account', script: 'account', title: 'আমার অ্যাকাউন্ট ও অ্যাপয়েন্টমেন্ট — RelaxMet', desc: 'লগইন করুন, নিজের অ্যাপয়েন্টমেন্টের অবস্থা ও নোটিফিকেশন দেখুন।' },
   { file: 'contact.html', page: 'contact', script: 'misc', title: 'যোগাযোগ — RelaxMet', desc: 'মতামত ও যোগাযোগের ফর্ম।' },
   {
@@ -97,7 +97,7 @@ for (const item of pages) {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/site.css">${(item.styles || []).map((href) => `\n  <link rel="stylesheet" href="${href}">`).join('')}
 </head>
 <body data-page="${item.page}">
   <div id="site-header"></div>
