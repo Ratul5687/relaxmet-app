@@ -1,6 +1,9 @@
-# Publishes backend/firebase/firestore.rules to the monerbondhu-wellness
-# project. Kept separate from Hosting so a rules change never rebuilds the
-# admin console.
+# Publishes backend/firebase/firestore.rules through the Firebase Rules REST API.
+#
+# The Firebase CLI cannot be used here: it insists on enabling the Firestore API
+# with serviceusage.services.get, which the project service account does not
+# have. The script in scripts/deploy_firestore_rules.mjs writes the ruleset and
+# its release directly, which the same account is allowed to do.
 name: Deploy Firestore Rules
 
 on:
@@ -9,6 +12,7 @@ on:
     branches: [main, demo/phase2-series]
     paths:
       - "backend/firebase/firestore.rules"
+      - "scripts/deploy_firestore_rules.mjs"
       - ".github/workflows/deploy-firestore-rules.yml"
 
 permissions:
@@ -17,7 +21,7 @@ permissions:
 jobs:
   deploy-rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -28,11 +32,11 @@ jobs:
       - name: Materialize Google credentials outside the repository checkout
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
 
-      - name: Deploy Firestore security rules
-        working-directory: backend/firebase
+      - name: Publish Firestore rules
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: npx --yes firebase-tools@latest deploy --only firestore:rules --project monerbondhu-wellness --non-interactive
+          FIREBASE_PROJECT: monerbondhu-wellness
+        run: node scripts/deploy_firestore_rules.mjs
 
       - name: Remove credentials
         if: always()

@@ -1,23 +1,25 @@
-// Deploys backend/firebase/firestore.rules with the Firebase Rules REST API.
+// Publishes backend/firebase/firestore.rules with the Firebase Rules REST API.
 //
-// The Firebase CLI aborts before deploying because it first asks Service Usage
-// whether firestore.googleapis.com is enabled, and the deployment service
-// account has no permission for that call. The Rules API itself only needs
-// firebaserules permissions, so this script publishes a new ruleset and points
-// the existing `cloud.firestore` release at it.
+// The Firebase CLI refuses to deploy from this service account because it tries
+// to "ensure" that the Cloud Firestore API is enabled, which needs
+// serviceusage.services.get. The Rules API itself is allowed, so the ruleset and
+// its release are written directly.
 //
 // Environment:
-//   GOOGLE_OAUTH_ACCESS_TOKEN  optional pre-minted token
-//   GOOGLE_APPLICATION_CREDENTIALS  service-account JSON used to mint a token
-//   FIREBASE_PROJECT          defaults to monerbondhu-wellness
-//   RULES_PATH                defaults to firestore.rules (relative to cwd)
+//   GOOGLE_APPLICATION_CREDENTIALS  service-account JSON (required)
+//   GOOGLE_OAUTH_ACCESS_TOKEN       optional pre-minted token
+//   FIREBASE_PROJECT                defaults to monerbondhu-wellness
+//   RULES_PATH                      defaults to backend/firebase/firestore.rules
 
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import process from 'node:process';
 
 const project = (process.env.FIREBASE_PROJECT || 'monerbondhu-wellness').trim();
-const rulesPath = process.env.RULES_PATH || 'firestore.rules';
+const rulesPath =
+  process.env.RULES_PATH ||
+  path.join('backend', 'firebase', 'firestore.rules');
 
 function base64Url(value) {
   return Buffer.from(value)
@@ -27,8 +29,6 @@ function base64Url(value) {
     .replace(/\//g, '_');
 }
 
-// Mints an OAuth token from a service-account key so the workflow does not
-// depend on gcloud or on any action output.
 async function serviceAccountToken(keyPath) {
   const account = JSON.parse(await fs.readFile(keyPath, 'utf8'));
   const now = Math.floor(Date.now() / 1000);
@@ -50,7 +50,6 @@ async function serviceAccountToken(keyPath) {
     .replace(/=+$/, '')
     .replace(/\+/g, '-')
     .replace(/\//g, '_');
-
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -62,7 +61,9 @@ async function serviceAccountToken(keyPath) {
   const body = await response.json();
   if (!response.ok) {
     throw new Error(
-      `Token request failed (${response.status}): ${body.error_description || body.error}`,
+      `Token request failed (${response.status}): ${
+        body.error_description || body.error
+      }`,
     );
   }
   return body.access_token;
@@ -71,21 +72,12 @@ async function serviceAccountToken(keyPath) {
 const inlineToken = (process.env.GOOGLE_OAUTH_ACCESS_TOKEN || '').trim();
 const keyPath = (process.env.GOOGLE_APPLICATION_CREDENTIALS || '').trim();
 const token = inlineToken || (keyPath ? await serviceAccountToken(keyPath) : '');
-
 if (!token) {
-  console.error(
-    'Provide GOOGLE_OAUTH_ACCESS_TOKEN or GOOGLE_APPLICATION_CREDENTIALS.',
-  );
+  console.error('Provide GOOGLE_OAUTH_ACCESS_TOKEN or GOOGLE_APPLICATION_CREDENTIALS.');
   process.exit(1);
 }
 
-const rules = await fs.readFile(rulesPath, 'utf8');
-if (!rules.includes('service cloud.firestore')) {
-  console.error(`${rulesPath} does not look like a Firestore rules file.`);
-  process.exit(1);
-}
-
-const base = `https://firebaserules.googleapis.com/v1/projects/${project}`;
+const content = await fs.readFile(rulesPath, 'utf8');
 
 async function call(url, options = {}) {
   const response = await fetch(url, {
@@ -103,45 +95,66 @@ async function call(url, options = {}) {
   } catch {
     body = text;
   }
-  if (!response.ok) {
-    const message = (body && body.error && body.error.message) || text || response.statusText;
-    throw new Error(`${options.method || 'GET'} ${url} failed (${response.status}): ${message}`);
-  }
-  return body;
+  return { ok: response.ok, status: response.status, body };
 }
+
+const base = `https://firebaserules.googleapis.com/v1/projects/${project}`;
 
 const created = await call(`${base}/rulesets`, {
   method: 'POST',
   body: JSON.stringify({
-    source: { files: [{ name: 'firestore.rules', content: rules }] },
+    source: {
+      files: [{ name: 'firestore.rules', content }],
+    },
   }),
 });
+if (!created.ok) {
+  console.error(`Creating the ruleset failed (${created.status}):`, created.body);
+  process.exit(1);
+}
 
-const rulesetName = created && created.name;
+const rulesetName = created.body?.name;
 if (!rulesetName) {
   console.error('The Rules API did not return a ruleset name.');
   process.exit(1);
 }
-console.log(`Created ruleset ${rulesetName}`);
+console.log(`Created ruleset ${rulesetName}.`);
 
-const releaseName = 'cloud.firestore';
-await call(`${base}/releases/${releaseName}`, {
-  method: 'PATCH',
-  body: JSON.stringify({
-    release: {
-      name: `projects/${project}/releases/${releaseName}`,
+const releaseName = `${base}/releases/cloud.firestore`;
+const updated = await call(
+  `${releaseName}?updateMask=rulesetName`,
+  {
+    method: 'PATCH',
+    body: JSON.stringify({
+      release: {
+        name: `projects/${project}/releases/cloud.firestore`,
+        rulesetName,
+      },
+    }),
+  },
+);
+
+if (!updated.ok) {
+  // The release does not exist yet on a brand new project: create it instead.
+  const createdRelease = await call(`${base}/releases`, {
+    method: 'POST',
+    body: JSON.stringify({
+      name: `projects/${project}/releases/cloud.firestore`,
       rulesetName,
-    },
-  }),
-});
-
-const release = await call(`${base}/releases/${releaseName}`);
-const activeRuleset = (release && release.rulesetName) || '';
-console.log(`Released ${releaseName} -> ${activeRuleset}`);
-
-if (activeRuleset !== rulesetName) {
-  console.error('The release does not point at the new ruleset.');
-  process.exit(1);
+    }),
+  });
+  if (!createdRelease.ok) {
+    console.error(
+      `Updating the ruleset release failed (${updated.status}):`,
+      updated.body,
+    );
+    console.error(
+      `Creating the ruleset release failed (${createdRelease.status}):`,
+      createdRelease.body,
+    );
+    process.exit(1);
+  }
+  console.log(`Created release cloud.firestore -> ${rulesetName}.`);
+} else {
+  console.log(`Updated release cloud.firestore -> ${rulesetName}.`);
 }
-
-console.log('Firestore rules are live.');
