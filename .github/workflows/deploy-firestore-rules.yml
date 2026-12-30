@@ -1,12 +1,13 @@
 # Deploys ONLY the Firestore security rules (no functions, no hosting).
 #
-# The RelaxMet project cannot deploy Cloud Functions on its current plan, so the
-# all-in-one backend workflow fails before it reaches the rules. This workflow
-# keeps rule deployments reviewable and independent. It never runs on push and
-# requires an explicit confirmation.
+# The RelaxMet project cannot deploy Cloud Functions on its current plan, and
+# the Firebase CLI refuses to deploy at all because its pre-flight Service Usage
+# check is not permitted for the deployment service account. The rules are
+# therefore published straight through the Firebase Rules API, which only needs
+# firebaserules permissions.
 #
 # One-time repository setup: secret FIREBASE_SERVICE_ACCOUNT_MONERBONDHU with
-# Firestore Admin on the monerbondhu-wellness project.
+# Firestore Admin / Firebase Rules Admin on the monerbondhu-wellness project.
 name: Deploy Firestore rules (manual)
 
 on:
@@ -41,18 +42,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: Materialize Google credentials outside the checkout
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$RUNNER_TEMP/firebase-sa.json"
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}
 
-      - name: Deploy Firestore security rules
+      - name: Publish and release the Firestore rules
         working-directory: backend/firebase
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        run: |
-          npx --yes firebase-tools@latest deploy \
-            --only firestore:rules \
-            --project monerbondhu-wellness --non-interactive
-
-      - name: Remove credentials
-        if: always()
-        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          FIREBASE_PROJECT: monerbondhu-wellness
+        run: node "$GITHUB_WORKSPACE/scripts/deploy_firestore_rules.mjs"
