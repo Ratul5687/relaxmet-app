@@ -96,7 +96,7 @@ if (!token) {
   process.exit(1);
 }
 
-const seed = JSON.parse(await fs.readFile(seedPath, 'utf8'));
+const seed = JSON.parse((await fs.readFile(seedPath, 'utf8')).replace(/^\uFEFF/, ''));
 const releaseId = String(required(seed, 'releaseId')).trim();
 if (!/^[A-Za-z0-9_-]{1,60}$/.test(releaseId)) {
   console.error('releaseId must be 1-60 characters of A-Z, a-z, 0-9, - or _.');
