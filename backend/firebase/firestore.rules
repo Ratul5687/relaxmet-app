@@ -1001,6 +1001,46 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // BMDC evidence submitted from the RelaxMet Doctor app. Each doctor owns a
+    // single document at their own uid; verifiers and super admins may read it.
+    // The certificate is stored inline (base64) because this project has no
+    // Cloud Storage bucket, and the caps keep a submission far below the 1 MiB
+    // document limit. A doctor can never mark evidence as reviewed.
+    function validDoctorCredential() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+        'userId', 'bmdcNumber', 'bmdcCouncil', 'fullNameOnCertificate',
+        'documentName', 'documentType', 'documentData', 'documentSizeBytes',
+        'submittedAt', 'createdAt', 'updatedAt'
+      ])
+        && requiredString(data.bmdcNumber, 40)
+        && data.bmdcNumber.matches('^[0-9A-Za-z/-]{4,40}$')
+        && optionalString(data.get('bmdcCouncil', ''), 120)
+        && optionalString(data.get('fullNameOnCertificate', ''), 200)
+        && optionalString(data.get('documentName', ''), 160)
+        && data.get('documentType', '') in [
+          'application/pdf', 'image/jpeg', 'image/png', ''
+        ]
+        && data.get('documentData', '') is string
+        && data.get('documentData', '').size() <= 560000
+        && data.get('documentSizeBytes', 0) is int
+        && data.get('documentSizeBytes', 0) >= 0
+        && data.get('documentSizeBytes', 0) <= 400000
+        && data.submittedAt == request.time;
+    }
+
+    match /doctorCredentials/{doctorId} {
+      allow get: if isOwner(doctorId) || canVerifyProfessionals();
+      allow list: if canVerifyProfessionals();
+      allow create: if isOwner(doctorId)
+        && request.resource.data.userId == doctorId
+        && validDoctorCredential();
+      allow update: if isOwner(doctorId)
+        && request.resource.data.userId == resource.data.userId
+        && validDoctorCredential();
+      allow delete: if false;
+    }
+
     match /audioContent/{contentId} {
       allow read: if (resource.data.published == true
           && resource.data.premium == false)
