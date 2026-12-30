@@ -2,10 +2,11 @@
 // physical phone.
 //
 // It sends one message to a token that is deliberately not registered. A
-// healthy project answers "not found / unregistered", which means the service
-// account may send messages and the FCM API is enabled. Anything else (401,
-// 403 SERVICE_DISABLED, quota errors) means push would silently fail in
-// production, so the check fails loudly.
+// healthy project answers "not found / unregistered" (or rejects the synthetic
+// token as malformed), which means the service account may send messages and
+// the FCM API is enabled. Anything else (401, 403 SERVICE_DISABLED, quota
+// errors) means push would silently fail in production, so the check fails
+// loudly.
 //
 // Environment:
 //   GOOGLE_APPLICATION_CREDENTIALS  service-account JSON (required)
@@ -89,6 +90,17 @@ const reasons = details.map((detail) => detail.reason || detail['@type'] || '');
 
 if (send.status === 404) {
   console.log(`✔ FCM reachable: the probe token is unknown as expected (HTTP ${send.status}).`);
+  process.exit(0);
+}
+
+// A synthetic string is not a well-formed FCM token, so the service answers
+// INVALID_ARGUMENT. Reaching this answer still proves the credentials were
+// accepted and the API is enabled, which is exactly what this probe checks.
+if (send.status === 400 && String(sendBody?.error?.status || '') === 'INVALID_ARGUMENT') {
+  console.log(
+    '✔ FCM reachable: the service accepted the credentials and rejected the probe ' +
+      'token as malformed (HTTP 400 INVALID_ARGUMENT).',
+  );
   process.exit(0);
 }
 
