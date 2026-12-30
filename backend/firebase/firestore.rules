@@ -1458,7 +1458,7 @@ service cloud.firestore {
           && request.resource.data.body is string
           && request.resource.data.body.size() <= 4000
           && (
-            !('attachmentData' in request.resource.data)
+            !request.resource.data.keys().hasAny(['attachmentData'])
             || (
               request.resource.data.attachmentData is string
               && request.resource.data.attachmentData.size() <= 400000

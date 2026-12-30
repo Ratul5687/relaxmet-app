@@ -101,30 +101,6 @@ async function call(url, options = {}) {
 const base = `https://firebaserules.googleapis.com/v1/projects/${project}`;
 const source = { files: [{ name: 'firestore.rules', content }] };
 
-// Compile first: creating a ruleset only answers "does not compile", while the
-// test endpoint reports the exact line of every syntax or reference error.
-const compiled = await call(`${base}/rulesets:test`, {
-  method: 'POST',
-  body: JSON.stringify({ source }),
-});
-const issues = Array.isArray(compiled.body?.issues) ? compiled.body.issues : [];
-const errors = issues.filter((issue) => (issue.severity || 'ERROR') === 'ERROR');
-if (errors.length > 0 || !compiled.ok) {
-  for (const issue of errors.length > 0 ? errors : issues) {
-    const position = issue.sourcePosition || {};
-    console.error(
-      `${position.fileName || 'firestore.rules'}:${position.line || '?'}:${
-        position.column || '?'
-      } ${issue.description}`,
-    );
-  }
-  if (errors.length === 0) {
-    console.error(`The compile check failed (${compiled.status}):`, compiled.body);
-  }
-  process.exit(1);
-}
-console.log('Rules compile cleanly.');
-
 const created = await call(`${base}/rulesets`, {
   method: 'POST',
   body: JSON.stringify({ source }),
