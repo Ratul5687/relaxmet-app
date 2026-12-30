@@ -1,0 +1,119 @@
+# Publishes a built RelaxMet Doctor APK through the RelaxMet admin publishing
+# path: upload to the Worker, register the `doctorAppReleases` document as
+# published, unpublish older builds and verify the public download.
+#
+# The APK is taken from an existing "Build RelaxMet Doctor APK" run so the exact
+# artifact that passed analysis and tests is the one that goes live.
+name: Publish Doctor Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Build run id (empty = latest successful Doctor build on this branch)"
+        required: false
+        default: ""
+      release_id:
+        description: "Release id (letters, digits, - and _)"
+        required: true
+        default: "rmdoctor-1-0-0"
+      version_name:
+        description: "versionName shown on the site"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "versionCode of the APK"
+        required: true
+        default: "4"
+      notes_bn:
+        description: "Bangla release notes"
+        required: false
+        default: "নতুন ডিজাইন, অ্যাপয়েন্টমেন্ট পুশ নোটিফিকেশন, চ্যাট ও প্রেসক্রিপশন।"
+      notes_en:
+        description: "English release notes"
+        required: false
+        default: "New UI, appointment push notifications, chat and prescriptions."
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve the build run
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.build_run_id }}
+        run: |
+          RUN_ID="$REQUESTED"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow doctor-android.yml --branch "${GITHUB_REF_NAME}" \
+              --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No successful Doctor build run found."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Using build run $RUN_ID"
+
+      - name: Download the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ steps.build.outputs.run_id }}" -n relaxmet-doctor-apk -D dist
+          ls -lh dist
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify package id, version and signature
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(find dist -name "*.apk" | head -1)
+          echo "APK: $APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "package:|application-label" | head -5
+          PACKAGE=$("$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          CODES=$("$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -1)
+          NAMES=$("$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          test "$PACKAGE" = "com.relaxmet.doctor" || { echo "::error::Wrong package id: $PACKAGE"; exit 1; }
+          test "$CODES" = "${{ inputs.version_code }}" || { echo "::error::versionCode is $CODES, expected ${{ inputs.version_code }}"; exit 1; }
+          test "$NAMES" = "${{ inputs.version_name }}" || { echo "::error::versionName is $NAMES, expected ${{ inputs.version_name }}"; exit 1; }
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          sha256sum "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Upload and publish the release
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          FIREBASE_PROJECT: monerbondhu-wellness
+          ADMIN_EMAIL: sarowar.aipro71@gmail.com
+          RELEASE_ID: ${{ inputs.release_id }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          NOTES_BN: ${{ inputs.notes_bn }}
+          NOTES_EN: ${{ inputs.notes_en }}
+        run: |
+          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONERBONDHU }}' > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/publish_doctor_release.mjs
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
+      - name: Confirm the public site sees the new version
+        run: |
+          echo "Download page: https://relaxmet-doctor.web.app"
+          curl -sS "https://relaxmet-ai.sarowar-aipro71.workers.dev/v1/doctor-app/download?releaseId=${{ inputs.release_id }}" \
+            -o /tmp/published.apk -w "HTTP %{http_code} — %{size_download} bytes\n"
+          sha256sum /tmp/published.apk || true
